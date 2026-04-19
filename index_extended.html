@@ -1,0 +1,2480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Inside Me – Psychology Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080810;
+  --bg2: #0e0e1a;
+  --bg3: #141424;
+  --bg4: #1c1c30;
+  --border: rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.1);
+  --text: #f0eeff;
+  --text2: #8885a8;
+  --text3: #45435e;
+  --neon: #a78bfa;
+  --neon2: #c4b5fd;
+  --neon-glow: rgba(167,139,250,0.3);
+  --mint: #34d399;
+  --mint-dim: rgba(52,211,153,0.12);
+  --coral: #fb7185;
+  --coral-dim: rgba(251,113,133,0.12);
+  --gold: #fbbf24;
+  --gold-dim: rgba(251,191,36,0.12);
+  --sky: #38bdf8;
+  --sky-dim: rgba(56,189,248,0.12);
+  --r: 18px; --r-sm: 12px; --r-xs: 8px;
+  --fd: 'Syne', sans-serif;
+  --fb: 'Space Grotesk', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { background: var(--bg); color: var(--text); font-family: var(--fb); height: 100%; overflow: hidden; }
+
+.app {
+  display: flex; flex-direction: column; height: 100dvh;
+  max-width: 430px; margin: 0 auto; position: relative; overflow: hidden;
+}
+
+/* Noise texture overlay */
+.app::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.4;
+}
+
+/* STATUS BAR */
+.status-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 22px 6px; font-size: 12px; font-weight: 600; color: var(--text3);
+  flex-shrink: 0; position: relative; z-index: 10;
+}
+
+/* HEADER */
+.app-header {
+  padding: 4px 22px 14px; flex-shrink: 0;
+  border-bottom: 1px solid var(--border); position: relative; z-index: 10;
+}
+.app-header-row { display: flex; align-items: flex-end; justify-content: space-between; }
+.app-title {
+  font-family: var(--fd); font-size: 28px; font-weight: 800;
+  line-height: 1; letter-spacing: -1px; color: var(--text);
+}
+.app-title span {
+  background: linear-gradient(135deg, var(--neon), var(--coral));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header-pill {
+  font-size: 11px; padding: 4px 12px; border-radius: 999px;
+  background: rgba(167,139,250,0.12); color: var(--neon2);
+  border: 1px solid rgba(167,139,250,0.25); font-weight: 600; letter-spacing: 0.3px;
+}
+
+/* SCREENS */
+.screens { flex: 1; overflow: hidden; position: relative; z-index: 1; }
+.screen {
+  position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden;
+  opacity: 0; pointer-events: none;
+  transform: translateY(16px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.screen.active { opacity: 1; pointer-events: all; transform: translateY(0); }
+.screen::-webkit-scrollbar { display: none; }
+
+/* NAV BAR */
+.nav-bar {
+  display: flex; background: var(--bg2); border-top: 1px solid var(--border);
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+  flex-shrink: 0; position: relative; z-index: 10;
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 5px; padding: 6px 4px; cursor: pointer;
+  background: none; border: none; color: var(--text3); transition: color 0.2s;
+}
+.nav-item.active { color: var(--neon2); }
+.nav-item.active .nav-icon-wrap { background: rgba(167,139,250,0.12); }
+.nav-icon-wrap {
+  width: 38px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border-radius: 999px; transition: background 0.2s;
+}
+.nav-icon { width: 20px; height: 20px; }
+.nav-label { font-size: 9px; font-family: var(--fb); font-weight: 600; letter-spacing: 0.3px; }
+
+/* ========== BRAIN / EMOTION SCREEN ========== */
+.emotion-scroll { padding-bottom: 24px; }
+
+.brain-stage {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 20px 20px 8px; position: relative;
+}
+
+.brain-glow {
+  position: absolute; width: 240px; height: 240px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(167,139,250,0.06) 0%, transparent 65%);
+  top: 10px; pointer-events: none;
+  transition: background 0.6s ease;
+}
+
+.brain-canvas-wrap {
+  position: relative; width: 220px; height: 220px; z-index: 1;
+}
+#brain-svg { overflow: visible; filter: drop-shadow(0 0 20px rgba(0,0,0,0.5)); }
+
+.region-label {
+  font-family: var(--fb); font-size: 8.5px; fill: var(--text3);
+  letter-spacing: 0.5px; text-transform: uppercase; font-weight: 600;
+}
+
+.brain-badge-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.brain-state-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--text3);
+  transition: background 0.4s; box-shadow: 0 0 8px currentColor;
+}
+.brain-state-txt {
+  font-family: var(--fd); font-size: 14px; font-weight: 700;
+  letter-spacing: 0.5px; color: var(--text2); transition: color 0.4s;
+}
+
+/* Emotion chips */
+.chips-row {
+  display: flex; gap: 8px; padding: 12px 22px 8px; flex-wrap: wrap; justify-content: center;
+}
+.chip {
+  font-size: 13px; padding: 8px 18px; border-radius: 999px;
+  border: 1.5px solid var(--border2); background: var(--bg3);
+  color: var(--text2); cursor: pointer; font-family: var(--fb); font-weight: 500;
+  transition: all 0.2s; white-space: nowrap;
+}
+.chip:active { transform: scale(0.93); }
+.chip.c-happy { background: var(--gold-dim); color: var(--gold); border-color: rgba(251,191,36,0.35); }
+.chip.c-stress { background: var(--coral-dim); color: var(--coral); border-color: rgba(251,113,133,0.35); }
+.chip.c-fear { background: rgba(167,139,250,0.12); color: var(--neon2); border-color: rgba(167,139,250,0.35); }
+.chip.c-calm { background: var(--mint-dim); color: var(--mint); border-color: rgba(52,211,153,0.35); }
+.chip.c-angry { background: rgba(239,68,68,0.12); color: #ef4444; border-color: rgba(239,68,68,0.35); }
+.chip.c-excited { background: rgba(251,146,60,0.12); color: #fb923c; border-color: rgba(251,146,60,0.35); }
+.chip.c-love { background: rgba(244,114,182,0.12); color: #f472b6; border-color: rgba(244,114,182,0.35); }
+.chip.c-disgust { background: rgba(132,204,22,0.12); color: #84cc16; border-color: rgba(132,204,22,0.35); }
+.chip.c-surprised { background: rgba(251,191,36,0.12); color: #fbbf24; border-color: rgba(251,191,36,0.35); }
+
+/* Result card */
+.result-card {
+  margin: 8px 22px 4px; background: var(--bg3);
+  border: 1px solid var(--border); border-radius: var(--r); padding: 16px;
+  display: none; flex-direction: column; gap: 10px;
+  animation: slideUp 0.3s ease;
+}
+.result-card.show { display: flex; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.result-top { display: flex; justify-content: space-between; align-items: center; }
+.result-emotion { font-family: var(--fd); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.result-pct {
+  font-size: 12px; font-weight: 700; padding: 4px 12px; border-radius: 999px;
+  background: rgba(167,139,250,0.1); color: var(--neon2);
+  border: 1px solid rgba(167,139,250,0.2);
+}
+.conf-bar-bg { height: 3px; background: var(--bg4); border-radius: 2px; overflow: hidden; }
+.conf-bar-fill { height: 100%; border-radius: 2px; background: var(--neon); transition: width 0.7s cubic-bezier(.4,0,.2,1); }
+.result-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+/* Region info */
+.region-info {
+  margin: 0 22px 8px; display: flex; gap: 8px;
+}
+.reg-chip {
+  flex: 1; padding: 10px 12px; border-radius: var(--r-sm);
+  background: var(--bg3); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px;
+  transition: all 0.4s;
+}
+.reg-chip.active-region { border-color: rgba(167,139,250,0.3); background: rgba(167,139,250,0.06); }
+.reg-chip-name { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; }
+.reg-chip-status { font-size: 11px; font-weight: 600; color: var(--text2); }
+
+/* AI input */
+.input-area { padding: 4px 22px 20px; display: flex; flex-direction: column; gap: 10px; }
+.feel-input {
+  width: 100%; min-height: 80px; resize: none;
+  font-size: 14px; padding: 13px 15px;
+  border: 1.5px solid var(--border2); border-radius: var(--r-sm);
+  font-family: var(--fb); color: var(--text); background: var(--bg3);
+  line-height: 1.6; transition: border-color 0.2s;
+}
+.feel-input::placeholder { color: var(--text3); }
+.feel-input:focus { outline: none; border-color: var(--neon); }
+.ai-btn {
+  width: 100%; padding: 14px;
+  border-radius: var(--r-sm);
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  color: #fff; font-size: 14px; font-weight: 700;
+  font-family: var(--fd); letter-spacing: 0.4px;
+  border: none; cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 4px 20px rgba(124,58,237,0.3);
+}
+.ai-btn:hover { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+.ai-btn:active { transform: scale(0.98); }
+.ai-btn:disabled { background: var(--bg4); color: var(--text3); cursor: not-allowed; box-shadow: none; }
+
+/* ========== FRUIT NINJA BIAS GAME ========== */
+#screen-ninja {
+  display: flex; flex-direction: column; position: absolute; inset: 0;
+}
+
+/* SPLASH / START */
+.ninja-splash {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--bg); z-index: 20; text-align: center; padding: 30px;
+  gap: 18px;
+}
+.splash-emoji { font-size: 64px; line-height: 1; margin-bottom: 4px; }
+.splash-title {
+  font-family: var(--fd); font-size: 32px; font-weight: 800; line-height: 1.1; letter-spacing: -1px;
+}
+.splash-title span { background: linear-gradient(135deg, var(--neon), var(--coral)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.splash-desc { font-size: 14px; color: var(--text2); line-height: 1.7; max-width: 280px; }
+.splash-rules {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 16px; text-align: left; width: 100%; max-width: 320px;
+}
+.rule-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--text2); }
+.rule-row:last-child { margin-bottom: 0; }
+.rule-icon { font-size: 18px; width: 28px; text-align: center; flex-shrink: 0; }
+.splash-btn {
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: #fff; border: none; border-radius: 999px;
+  font-family: var(--fd); font-size: 17px; font-weight: 800; letter-spacing: 0.5px;
+  padding: 16px 48px; cursor: pointer;
+  box-shadow: 0 6px 30px rgba(124,58,237,0.4);
+  transition: transform 0.15s;
+}
+.splash-btn:active { transform: scale(0.96); }
+
+/* NINJA HUD */
+.ninja-hud {
+  padding: 12px 20px 8px; display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0; z-index: 5; position: relative;
+}
+.hud-score {
+  font-family: var(--fd); font-size: 28px; font-weight: 800; letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--neon2), var(--neon));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.hud-lives { display: flex; gap: 4px; }
+.hud-life { font-size: 18px; transition: all 0.3s; }
+.hud-life.dead { filter: grayscale(1); opacity: 0.3; }
+.hud-timer-bar-bg {
+  width: 100px; height: 4px; background: var(--bg4);
+  border-radius: 2px; overflow: hidden;
+}
+.hud-timer-bar { height: 100%; background: linear-gradient(90deg, var(--mint), var(--sky)); border-radius: 2px; transition: width 0.1s linear, background 0.5s; }
+
+/* SCENARIO panel */
+.scenario-panel {
+  margin: 0 16px 6px; background: var(--bg3);
+  border: 1px solid var(--border2); border-radius: var(--r); padding: 14px 16px;
+  flex-shrink: 0; position: relative; z-index: 5;
+}
+.scenario-label { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.scenario-text { font-size: 14px; color: var(--text); line-height: 1.55; font-weight: 500; }
+
+/* SLASH ARENA */
+.slash-arena {
+  flex: 1; position: relative; overflow: hidden; cursor: crosshair;
+  background: radial-gradient(ellipse at center, #0d0d1f 0%, var(--bg) 80%);
+  touch-action: none;
+}
+.arena-grid {
+  position: absolute; inset: 0; opacity: 0.04;
+  background-image: linear-gradient(rgba(167,139,250,0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(167,139,250,0.5) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Bubble */
+.bubble {
+  position: absolute; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; cursor: pointer; user-select: none;
+  transition: transform 0.08s;
+  will-change: transform; pointer-events: all;
+}
+.bubble-inner {
+  position: absolute; inset: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 8px;
+}
+.bubble-glow {
+  position: absolute; inset: -4px; border-radius: 50%;
+  opacity: 0.4; filter: blur(8px);
+}
+.bubble-emoji { font-size: 20px; line-height: 1; margin-bottom: 2px; pointer-events: none; }
+.bubble-text {
+  font-size: 9.5px; font-weight: 700; font-family: var(--fd);
+  letter-spacing: 0.3px; text-align: center; line-height: 1.3;
+  pointer-events: none;
+}
+
+/* Bubble types */
+.bubble-correct .bubble-inner {
+  background: radial-gradient(circle at 30% 30%, rgba(52,211,153,0.25), rgba(52,211,153,0.08));
+  border: 2px solid rgba(52,211,153,0.5);
+}
+.bubble-correct .bubble-glow { background: var(--mint); }
+.bubble-correct .bubble-text { color: var(--mint); }
+
+.bubble-wrong .bubble-inner {
+  background: radial-gradient(circle at 30% 30%, rgba(251,113,133,0.2), rgba(251,113,133,0.06));
+  border: 2px solid rgba(251,113,133,0.4);
+}
+.bubble-wrong .bubble-glow { background: var(--coral); }
+.bubble-wrong .bubble-text { color: var(--coral); }
+
+.bubble-bomb .bubble-inner {
+  background: radial-gradient(circle at 30% 30%, rgba(251,191,36,0.2), rgba(251,191,36,0.05));
+  border: 2px solid rgba(251,191,36,0.4);
+}
+.bubble-bomb .bubble-glow { background: var(--gold); }
+.bubble-bomb .bubble-text { color: var(--gold); }
+
+/* Slash trail */
+.slash-trail {
+  position: absolute; pointer-events: none; z-index: 100;
+}
+
+/* Explode particles */
+.particle {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  animation: particleFly 0.6s ease-out forwards;
+}
+@keyframes particleFly {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+}
+
+/* Score popup */
+.score-pop {
+  position: absolute; pointer-events: none; z-index: 200;
+  font-family: var(--fd); font-size: 22px; font-weight: 800;
+  animation: scorePop 0.8s ease-out forwards;
+}
+@keyframes scorePop {
+  0% { transform: translateY(0) scale(0.5); opacity: 1; }
+  50% { transform: translateY(-30px) scale(1.2); opacity: 1; }
+  100% { transform: translateY(-60px) scale(1); opacity: 0; }
+}
+
+/* Explanation toast */
+.explanation-toast {
+  position: absolute; bottom: 16px; left: 16px; right: 16px;
+  background: var(--bg4); border: 1px solid var(--border2);
+  border-radius: var(--r); padding: 14px 16px;
+  z-index: 50; animation: toastIn 0.3s ease;
+  pointer-events: none;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.toast-bias {
+  font-family: var(--fd); font-size: 14px; font-weight: 800; margin-bottom: 4px;
+}
+.toast-text { font-size: 12px; color: var(--text2); line-height: 1.55; }
+
+/* GAME OVER */
+.game-over-screen {
+  position: absolute; inset: 0; background: rgba(8,8,16,0.95);
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 30; padding: 32px; text-align: center; gap: 16px;
+  backdrop-filter: blur(8px);
+}
+.game-over-screen.show { display: flex; animation: fadeIn 0.4s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.go-emoji { font-size: 56px; }
+.go-title { font-family: var(--fd); font-size: 36px; font-weight: 800; letter-spacing: -1px; }
+.go-score-block {
+  background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r);
+  padding: 20px 32px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.go-score-num {
+  font-family: var(--fd); font-size: 56px; font-weight: 800; line-height: 1;
+  background: linear-gradient(135deg, var(--neon2), var(--coral));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.go-score-label { font-size: 12px; color: var(--text3); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.go-accuracy { font-size: 13px; color: var(--text2); }
+.go-name-row { display: flex; gap: 8px; width: 100%; max-width: 300px; }
+.go-name-input {
+  flex: 1; padding: 12px 15px; border-radius: var(--r-sm);
+  background: var(--bg3); border: 1.5px solid var(--border2);
+  color: var(--text); font-size: 14px; font-family: var(--fb);
+}
+.go-name-input:focus { outline: none; border-color: var(--neon); }
+.go-save-btn {
+  padding: 12px 18px; border-radius: var(--r-sm);
+  background: var(--neon); color: var(--bg); font-family: var(--fd);
+  font-size: 13px; font-weight: 800; border: none; cursor: pointer;
+}
+.go-play-btn {
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: #fff; border: none; border-radius: 999px;
+  font-family: var(--fd); font-size: 16px; font-weight: 800;
+  padding: 15px 44px; cursor: pointer;
+  box-shadow: 0 4px 24px rgba(124,58,237,0.4);
+  transition: transform 0.15s;
+}
+.go-play-btn:active { transform: scale(0.96); }
+
+/* ========== LEADERBOARD SCREEN ========== */
+.lb-scroll { padding-bottom: 24px; }
+.lb-hero {
+  padding: 20px 22px 16px;
+  background: linear-gradient(180deg, rgba(167,139,250,0.06) 0%, transparent 100%);
+  border-bottom: 1px solid var(--border);
+}
+.lb-hero-title { font-family: var(--fd); font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+.lb-hero-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+
+.lb-current {
+  margin: 16px 22px; background: var(--bg3);
+  border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.lb-cur-label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; }
+.lb-cur-score { font-family: var(--fd); font-size: 28px; font-weight: 800; color: var(--neon2); }
+
+.lb-save-row { padding: 0 22px 16px; display: flex; gap: 8px; }
+.lb-name-inp {
+  flex: 1; padding: 12px 15px; border-radius: var(--r-sm);
+  background: var(--bg3); border: 1.5px solid var(--border2);
+  color: var(--text); font-size: 13px; font-family: var(--fb);
+}
+.lb-name-inp::placeholder { color: var(--text3); }
+.lb-name-inp:focus { outline: none; border-color: var(--neon); }
+.lb-save-btn {
+  padding: 12px 18px; border-radius: var(--r-sm);
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  color: #fff; font-size: 13px; font-weight: 700;
+  font-family: var(--fd); border: none; cursor: pointer;
+  white-space: nowrap; transition: transform 0.12s;
+}
+.lb-save-btn:active { transform: scale(0.97); }
+
+.lb-section { padding: 0 22px; }
+.lb-sec-label { font-size: 11px; font-weight: 700; color: var(--text3); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+.lb-list { display: flex; flex-direction: column; gap: 0; }
+.lb-entry {
+  display: flex; align-items: center; padding: 13px 0;
+  border-bottom: 1px solid var(--border); gap: 14px;
+}
+.lb-entry:last-child { border-bottom: none; }
+.lb-rank {
+  width: 34px; height: 34px; border-radius: var(--r-xs);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--fd); font-size: 12px; font-weight: 800; flex-shrink: 0;
+}
+.rank-1 { background: var(--gold-dim); color: var(--gold); border: 1px solid rgba(251,191,36,0.3); }
+.rank-2 { background: rgba(148,163,184,0.08); color: #94a3b8; border: 1px solid rgba(148,163,184,0.2); }
+.rank-3 { background: rgba(251,113,133,0.08); color: var(--coral); border: 1px solid rgba(251,113,133,0.2); }
+.rank-other { background: var(--bg3); color: var(--text3); border: 1px solid var(--border); }
+.lb-name-cell { flex: 1; font-size: 14px; font-weight: 500; color: var(--text); }
+.lb-score-cell { font-family: var(--fd); font-size: 18px; font-weight: 800; color: var(--neon2); }
+.lb-empty { padding: 48px 0; text-align: center; color: var(--text3); font-size: 14px; line-height: 1.7; }
+
+
+/* ========== DIARY / FIRST-AID KIT ========== */
+.diary-scroll { padding-bottom: 32px; }
+.diary-hero { padding: 20px 22px 14px; text-align: center; }
+.diary-hero-icon { font-size: 40px; margin-bottom: 6px; }
+.diary-hero-title { font-family: var(--fd); font-size: 22px; font-weight: 800; color: var(--text); letter-spacing: -0.5px; }
+.diary-hero-sub { font-size: 13px; color: var(--text2); margin-top: 3px; }
+
+.diary-stats-row { display: flex; gap: 10px; padding: 0 22px 14px; }
+.diary-stat { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 10px; text-align: center; }
+.diary-stat-num { font-family: var(--fd); font-size: 22px; font-weight: 800; color: var(--neon2); }
+.diary-stat-lbl { font-size: 10px; color: var(--text3); font-weight: 600; margin-top: 2px; }
+
+.diary-card { margin: 0 22px 14px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.diary-card-top { display: flex; justify-content: space-between; align-items: center; }
+.diary-date { font-size: 12px; color: var(--text3); font-weight: 600; }
+.diary-privacy-badge { font-size: 11px; color: var(--mint); background: var(--mint-dim); border: 1px solid rgba(52,211,153,0.25); border-radius: 999px; padding: 3px 10px; font-weight: 600; }
+.diary-input { width: 100%; resize: none; font-size: 14px; padding: 12px 14px; border: 1.5px solid var(--border2); border-radius: var(--r-sm); font-family: var(--fb); color: var(--text); background: var(--bg4); line-height: 1.65; transition: border-color 0.2s; }
+.diary-input::placeholder { color: var(--text3); }
+.diary-input:focus { outline: none; border-color: var(--neon); }
+.diary-mood-row { display: flex; align-items: center; gap: 12px; }
+.diary-mood-label { font-size: 12px; color: var(--text2); font-weight: 600; white-space: nowrap; }
+.diary-mood-btns { display: flex; gap: 8px; }
+.mood-btn { font-size: 22px; background: none; border: 2px solid transparent; border-radius: var(--r-xs); padding: 4px 6px; cursor: pointer; transition: all 0.15s; }
+.mood-btn:active { transform: scale(0.9); }
+.mood-btn.selected { border-color: var(--neon); background: rgba(167,139,250,0.12); }
+.diary-btn { width: 100%; padding: 13px; border-radius: var(--r-sm); background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; font-size: 14px; font-weight: 700; font-family: var(--fd); letter-spacing: 0.4px; border: none; cursor: pointer; transition: all 0.15s; box-shadow: 0 4px 20px rgba(124,58,237,0.3); }
+.diary-btn:disabled { background: var(--bg4); color: var(--text3); cursor: not-allowed; box-shadow: none; }
+.diary-btn:active { transform: scale(0.98); }
+
+.firstaid-card { margin: 0 22px 14px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; display: none; flex-direction: column; gap: 14px; animation: slideUp 0.3s ease; }
+.firstaid-card.show { display: flex; }
+.firstaid-header { display: flex; align-items: center; gap: 12px; }
+.firstaid-icon { font-size: 32px; }
+.firstaid-title { font-family: var(--fd); font-size: 18px; font-weight: 800; color: var(--text); }
+.firstaid-subtitle { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.firstaid-alert { background: rgba(251,113,133,0.1); border: 1px solid rgba(251,113,133,0.3); border-radius: var(--r-sm); padding: 12px 14px; font-size: 13px; color: var(--coral); line-height: 1.55; font-weight: 500; }
+.firstaid-insight { font-size: 13px; color: var(--text2); line-height: 1.65; }
+.exercises-title { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
+.exercises-list { display: flex; flex-direction: column; gap: 8px; }
+.exercise-item { background: var(--bg4); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; }
+.exercise-emoji { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+.exercise-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.exercise-desc { font-size: 12px; color: var(--text2); line-height: 1.5; }
+.exercise-btn { margin-top: 6px; font-size: 11px; padding: 4px 12px; border-radius: 999px; background: rgba(167,139,250,0.1); color: var(--neon2); border: 1px solid rgba(167,139,250,0.25); cursor: pointer; font-family: var(--fb); font-weight: 600; }
+.specialist-box { background: rgba(251,113,133,0.06); border: 1px solid rgba(251,113,133,0.2); border-radius: var(--r-sm); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.specialist-icon { font-size: 24px; }
+.specialist-title { font-size: 14px; font-weight: 700; color: var(--coral); margin-bottom: 2px; }
+.specialist-desc { font-size: 12px; color: var(--text2); line-height: 1.5; }
+.specialist-links { display: flex; flex-direction: column; gap: 6px; }
+.specialist-link { display: block; text-align: center; padding: 10px; border-radius: var(--r-xs); background: var(--bg4); border: 1px solid var(--border2); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
+
+.past-entries-section { padding: 0 22px 8px; }
+.past-entries-title { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+.past-entry { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 14px; margin-bottom: 8px; }
+.past-entry-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.past-entry-date { font-size: 11px; color: var(--text3); font-weight: 600; }
+.past-entry-mood { font-size: 18px; }
+.past-entry-emotion { font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: rgba(167,139,250,0.1); color: var(--neon2); }
+.past-entry-preview { font-size: 13px; color: var(--text2); line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* ========== BIO-SHIELD ========== */
+.bio-scroll { padding-bottom: 32px; }
+.bio-hero { padding: 16px 22px 12px; text-align: center; }
+.bio-hero-icon { font-size: 36px; margin-bottom: 6px; }
+.bio-hero-title { font-family: var(--fd); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.bio-hero-sub { font-size: 13px; color: var(--text2); margin-top: 3px; }
+
+.watch-widget { display: flex; flex-direction: column; align-items: center; padding: 10px 22px 16px; gap: 8px; }
+.watch-face { width: 160px; height: 160px; }
+.watch-status { display: flex; align-items: center; gap: 8px; }
+.watch-status-dot { width: 8px; height: 8px; border-radius: 50%; }
+.watch-status-txt { font-size: 12px; color: var(--text2); font-weight: 600; }
+
+.zone-card { margin: 0 22px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px 16px; display: flex; align-items: center; gap: 12px; transition: border-color 0.5s, background 0.5s; }
+.zone-icon { font-size: 26px; }
+.zone-name { font-family: var(--fd); font-size: 16px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+.zone-desc { font-size: 12px; color: var(--text2); line-height: 1.4; }
+
+.hrv-chart-card { margin: 0 22px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 14px; }
+.hrv-chart-title { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+
+.bio-metrics-row { display: flex; gap: 10px; padding: 0 22px 12px; }
+.bio-metric { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 10px; text-align: center; }
+.bio-metric-val { font-family: var(--fd); font-size: 20px; font-weight: 800; color: var(--neon2); }
+.bio-metric-val span { font-size: 11px; color: var(--text3); }
+.bio-metric-lbl { font-size: 10px; color: var(--text3); font-weight: 600; margin-top: 2px; }
+
+.bio-alert-card { margin: 0 22px 12px; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; transition: border-color 0.5s; }
+.bio-alert-icon { font-size: 24px; }
+.bio-alert-title { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.bio-alert-desc { font-size: 12px; color: var(--text2); line-height: 1.55; }
+
+.bio-interventions { padding: 0 22px 12px; display: flex; flex-direction: column; gap: 8px; }
+.bio-intervention { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 12px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: border-color 0.2s; }
+.bio-intervention:active { border-color: var(--neon); }
+.bi-icon { font-size: 24px; flex-shrink: 0; }
+.bi-name { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 1px; }
+.bi-desc { font-size: 12px; color: var(--text2); }
+.bi-arrow { margin-left: auto; font-size: 16px; color: var(--text3); }
+
+.bio-simulate-card { margin: 0 22px 12px; background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r); padding: 16px; }
+.bio-simulate-title { font-family: var(--fd); font-size: 15px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+.bio-simulate-desc { font-size: 12px; color: var(--text2); margin-bottom: 12px; line-height: 1.45; }
+.bio-sim-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bio-sim-btn { padding: 11px 8px; border-radius: var(--r-sm); border: 1.5px solid var(--border2); background: var(--bg4); color: var(--text); font-size: 13px; font-weight: 700; font-family: var(--fb); cursor: pointer; transition: all 0.15s; }
+.bio-sim-btn:active { transform: scale(0.96); }
+.bio-sim-btn.green { border-color: rgba(52,211,153,0.4); color: var(--mint); }
+.bio-sim-btn.yellow { border-color: rgba(251,191,36,0.4); color: var(--gold); }
+.bio-sim-btn.red { border-color: rgba(251,113,133,0.4); color: var(--coral); }
+.bio-sim-btn.purple { border-color: rgba(167,139,250,0.4); color: var(--neon2); }
+
+.screen-break-card { margin: 0 22px 12px; background: rgba(251,113,133,0.06); border: 1px solid rgba(251,113,133,0.25); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; animation: slideUp 0.4s ease; }
+.sb-header { display: flex; align-items: center; gap: 10px; }
+.sb-icon { font-size: 28px; }
+.sb-title { font-size: 14px; font-weight: 700; color: var(--coral); }
+.sb-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.sb-timer { font-family: var(--fd); font-size: 48px; font-weight: 800; text-align: center; color: var(--text); letter-spacing: -2px; }
+.sb-btn { width: 100%; padding: 13px; border-radius: var(--r-sm); background: var(--bg4); border: 1.5px solid var(--border2); color: var(--text); font-size: 14px; font-weight: 700; font-family: var(--fd); cursor: pointer; transition: all 0.15s; }
+.sb-btn.running { background: var(--coral-dim); border-color: rgba(251,113,133,0.4); color: var(--coral); }
+
+/* ========== PUBERTY GUIDE ========== */
+.pub-scroll { padding-bottom: 32px; }
+.pub-hero { padding: 16px 22px 10px; text-align: center; }
+.pub-hero-icon { font-size: 36px; margin-bottom: 6px; }
+.pub-hero-title { font-family: var(--fd); font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+.pub-hero-sub { font-size: 12px; color: var(--mint); font-weight: 600; margin-top: 4px; }
+
+.pub-tabs { display: flex; gap: 8px; padding: 8px 22px 12px; }
+.pub-tab { flex: 1; padding: 10px 6px; border-radius: var(--r-sm); background: var(--bg3); border: 1.5px solid var(--border2); color: var(--text2); font-size: 12px; font-weight: 700; font-family: var(--fb); cursor: pointer; transition: all 0.2s; }
+.pub-tab.active { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.35); color: var(--neon2); }
+
+.pub-panel { display: none; padding: 0 22px 0; }
+.pub-panel.active { display: block; }
+
+.pub-search-row { margin-bottom: 10px; }
+.pub-search { width: 100%; padding: 10px 14px; border-radius: var(--r-sm); background: var(--bg3); border: 1.5px solid var(--border2); color: var(--text); font-size: 14px; font-family: var(--fb); transition: border-color 0.2s; }
+.pub-search:focus { outline: none; border-color: var(--neon); }
+.pub-search::placeholder { color: var(--text3); }
+
+.pub-category-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.pub-cat { padding: 6px 14px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--border2); color: var(--text2); font-size: 12px; font-weight: 600; font-family: var(--fb); cursor: pointer; transition: all 0.15s; }
+.pub-cat.active { background: rgba(167,139,250,0.12); border-color: rgba(167,139,250,0.35); color: var(--neon2); }
+
+.pub-topic { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); margin-bottom: 8px; overflow: hidden; }
+.pub-topic-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; cursor: pointer; user-select: none; }
+.pub-topic-header:active { background: var(--bg4); }
+.pub-topic-icon { font-size: 22px; flex-shrink: 0; }
+.pub-topic-title { font-size: 14px; font-weight: 700; color: var(--text); flex: 1; }
+.pub-topic-badge { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: var(--mint-dim); color: var(--mint); border: 1px solid rgba(52,211,153,0.25); font-weight: 600; }
+.pub-topic-arrow { font-size: 14px; color: var(--text3); transition: transform 0.2s; }
+.pub-topic.open .pub-topic-arrow { transform: rotate(90deg); }
+.pub-topic-body { display: none; padding: 0 16px 14px; font-size: 13px; color: var(--text2); line-height: 1.7; border-top: 1px solid var(--border); padding-top: 12px; }
+.pub-topic.open .pub-topic-body { display: block; }
+.pub-topic-body strong { color: var(--text); }
+.pub-verified-badge { margin-top: 14px; font-size: 12px; color: var(--mint); text-align: center; background: var(--mint-dim); padding: 10px; border-radius: var(--r-sm); border: 1px solid rgba(52,211,153,0.2); margin-bottom: 8px; }
+
+/* Forum */
+.forum-anon-banner { background: rgba(52,211,153,0.07); border: 1px solid rgba(52,211,153,0.2); border-radius: var(--r-sm); padding: 12px 14px; display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 22px; }
+.forum-anon-title { font-size: 13px; font-weight: 700; color: var(--mint); }
+.forum-anon-sub { font-size: 11px; color: var(--text2); margin-top: 1px; }
+
+.forum-compose { background: var(--bg3); border: 1px solid var(--border2); border-radius: var(--r); padding: 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+.forum-compose-top { display: flex; align-items: center; gap: 8px; }
+.forum-anon-tag { font-size: 13px; font-weight: 700; color: var(--neon2); background: rgba(167,139,250,0.1); border: 1px solid rgba(167,139,250,0.2); border-radius: 999px; padding: 4px 12px; }
+.forum-refresh-name { background: none; border: none; font-size: 16px; cursor: pointer; color: var(--text3); padding: 4px; }
+.forum-input { width: 100%; resize: none; font-size: 14px; padding: 12px 14px; border: 1.5px solid var(--border2); border-radius: var(--r-sm); font-family: var(--fb); color: var(--text); background: var(--bg4); line-height: 1.6; transition: border-color 0.2s; }
+.forum-input:focus { outline: none; border-color: var(--neon); }
+.forum-input::placeholder { color: var(--text3); }
+.forum-tag-row { display: flex; align-items: center; gap: 10px; }
+.forum-tag-label { font-size: 12px; color: var(--text2); font-weight: 600; white-space: nowrap; }
+.forum-tag-select { flex: 1; padding: 8px 12px; border-radius: var(--r-xs); background: var(--bg4); border: 1.5px solid var(--border2); color: var(--text); font-family: var(--fb); font-size: 13px; }
+.forum-post-btn { width: 100%; padding: 12px; border-radius: var(--r-sm); background: linear-gradient(135deg, #34d399, #0d9488); color: var(--bg); font-size: 14px; font-weight: 700; font-family: var(--fd); border: none; cursor: pointer; transition: all 0.15s; }
+.forum-post-btn:active { transform: scale(0.98); }
+
+.forum-feed { display: flex; flex-direction: column; gap: 10px; }
+.forum-post { background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 14px; }
+.forum-post-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.forum-post-author { font-size: 12px; font-weight: 700; color: var(--neon2); }
+.forum-post-time { font-size: 11px; color: var(--text3); }
+.forum-post-tag { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.1); color: var(--sky); border: 1px solid rgba(56,189,248,0.2); font-weight: 600; margin-bottom: 8px; display: inline-block; }
+.forum-post-text { font-size: 13px; color: var(--text2); line-height: 1.65; }
+.forum-post-actions { display: flex; gap: 14px; margin-top: 10px; }
+.forum-like-btn { background: none; border: none; color: var(--text3); font-size: 12px; cursor: pointer; font-family: var(--fb); display: flex; align-items: center; gap: 4px; transition: color 0.2s; }
+.forum-like-btn.liked { color: var(--coral); }
+.forum-reply-area { margin-top: 10px; display: none; }
+.forum-reply-area.show { display: block; }
+.forum-reply-input { width: 100%; padding: 8px 12px; border-radius: var(--r-xs); background: var(--bg4); border: 1.5px solid var(--border2); color: var(--text); font-family: var(--fb); font-size: 13px; }
+.forum-reply-input:focus { outline: none; border-color: var(--neon); }
+
+/* Ask AI */
+.ask-intro { text-align: center; padding: 16px 0 14px; }
+.ask-intro-icon { font-size: 36px; margin-bottom: 6px; }
+.ask-intro-title { font-family: var(--fd); font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+.ask-intro-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+.ask-suggested { margin-bottom: 14px; }
+.ask-sug-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+.ask-sug-row { display: flex; flex-wrap: wrap; gap: 7px; }
+.ask-sug-chip { padding: 7px 12px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--border2); color: var(--text2); font-size: 12px; font-family: var(--fb); cursor: pointer; transition: all 0.15s; }
+.ask-sug-chip:active { border-color: var(--neon); color: var(--neon2); }
+
+.ask-chat { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; min-height: 60px; }
+.chat-bubble { max-width: 88%; padding: 11px 14px; border-radius: var(--r-sm); font-size: 13px; line-height: 1.65; animation: slideUp 0.25s ease; }
+.chat-bubble.user { align-self: flex-end; background: rgba(167,139,250,0.15); border: 1px solid rgba(167,139,250,0.3); color: var(--text); border-bottom-right-radius: 4px; }
+.chat-bubble.ai { align-self: flex-start; background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-bottom-left-radius: 4px; }
+.chat-bubble.ai strong { color: var(--mint); }
+.chat-typing { align-self: flex-start; background: var(--bg3); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 11px 16px; color: var(--text3); font-size: 13px; }
+
+.ask-input-row { display: flex; gap: 8px; padding-bottom: 8px; }
+.ask-input { flex: 1; padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg3); border: 1.5px solid var(--border2); color: var(--text); font-size: 14px; font-family: var(--fb); transition: border-color 0.2s; }
+.ask-input:focus { outline: none; border-color: var(--neon); }
+.ask-input::placeholder { color: var(--text3); }
+.ask-send-btn { padding: 12px 18px; border-radius: var(--r-sm); background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; font-size: 18px; font-weight: 700; border: none; cursor: pointer; transition: all 0.15s; }
+.ask-send-btn:active { transform: scale(0.95); }
+
+
+@keyframes brainPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+@keyframes brainShake { 0%,100%{transform:rotate(0)} 20%{transform:rotate(-5deg)} 40%{transform:rotate(5deg)} 60%{transform:rotate(-3deg)} 80%{transform:rotate(3deg)} }
+@keyframes brainGlow { 0%,100%{opacity:0.85} 50%{opacity:1} }
+.anim-pulse { animation: brainPulse 1.2s ease-in-out infinite; transform-origin: center; }
+.anim-shake { animation: brainShake 0.5s ease-in-out infinite; transform-origin: center; }
+.anim-glow { animation: brainGlow 1s ease-in-out infinite; }
+
+.dot-anim::after { content:'.'; animation: dotloop 1s infinite; }
+@keyframes dotloop { 0%{content:'.'} 33%{content:'..'} 66%{content:'...'} }
+
+/* Combo flash */
+.combo-flash {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-family: var(--fd); font-size: 42px; font-weight: 800; pointer-events: none; z-index: 300;
+  background: linear-gradient(135deg, var(--neon2), var(--gold));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  animation: comboFlash 0.8s ease-out forwards;
+}
+@keyframes comboFlash {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+  40% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ========== LAUNCH SCREEN ========== */
+#launch-screen {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+#launch-screen.hide {
+  opacity: 0; pointer-events: none; transform: scale(1.04);
+}
+
+.launch-orb {
+  position: absolute; border-radius: 50%; filter: blur(60px); pointer-events: none;
+}
+.launch-orb-1 {
+  width: 300px; height: 300px;
+  background: radial-gradient(circle, rgba(167,139,250,0.18) 0%, transparent 70%);
+  top: 5%; left: -10%;
+  animation: orbDrift1 6s ease-in-out infinite alternate;
+}
+.launch-orb-2 {
+  width: 260px; height: 260px;
+  background: radial-gradient(circle, rgba(251,113,133,0.12) 0%, transparent 70%);
+  bottom: 10%; right: -10%;
+  animation: orbDrift2 7s ease-in-out infinite alternate;
+}
+.launch-orb-3 {
+  width: 200px; height: 200px;
+  background: radial-gradient(circle, rgba(52,211,153,0.08) 0%, transparent 70%);
+  bottom: 30%; left: 10%;
+  animation: orbDrift1 8s ease-in-out infinite alternate-reverse;
+}
+@keyframes orbDrift1 { from { transform: translate(0,0); } to { transform: translate(30px, 20px); } }
+@keyframes orbDrift2 { from { transform: translate(0,0); } to { transform: translate(-20px, 30px); } }
+
+.launch-icon-wrap {
+  position: relative; width: 96px; height: 96px; margin-bottom: 28px;
+  animation: launchIconPop 0.7s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
+}
+@keyframes launchIconPop {
+  from { opacity: 0; transform: scale(0.4); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.launch-icon-bg {
+  position: absolute; inset: 0; border-radius: 28px;
+  background: linear-gradient(135deg, #4c1d95, #831843);
+  box-shadow: 0 0 40px rgba(167,139,250,0.35), 0 0 80px rgba(251,113,133,0.15);
+}
+.launch-icon-pulse {
+  position: absolute; inset: -8px; border-radius: 36px;
+  border: 1.5px solid rgba(167,139,250,0.2);
+  animation: iconPulseRing 2s ease-in-out infinite;
+}
+@keyframes iconPulseRing {
+  0%,100% { transform: scale(1); opacity: 0.5; }
+  50% { transform: scale(1.06); opacity: 0.15; }
+}
+.launch-icon-svg {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+}
+
+.launch-title-wrap {
+  text-align: center;
+  animation: launchTitleFade 0.6s ease 0.55s both;
+}
+@keyframes launchTitleFade {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.launch-title {
+  font-family: var(--fd); font-size: 42px; font-weight: 800;
+  letter-spacing: -2px; line-height: 1; color: var(--text);
+  margin-bottom: 6px;
+}
+.launch-title span {
+  background: linear-gradient(135deg, var(--neon), var(--coral));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.launch-tagline {
+  font-size: 13px; color: var(--text3); font-weight: 500; letter-spacing: 0.3px;
+  animation: launchTitleFade 0.6s ease 0.75s both;
+}
+
+.launch-pills {
+  display: flex; gap: 8px; margin-top: 36px; flex-wrap: wrap; justify-content: center;
+  animation: launchTitleFade 0.5s ease 0.95s both;
+}
+.launch-pill {
+  font-size: 11px; padding: 5px 13px; border-radius: 999px;
+  background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--text3); font-weight: 600; letter-spacing: 0.2px;
+}
+
+.launch-loader {
+  margin-top: 52px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  animation: launchTitleFade 0.5s ease 1.1s both;
+}
+.launch-bar-bg {
+  width: 120px; height: 2px; background: var(--bg4); border-radius: 2px; overflow: hidden;
+}
+.launch-bar-fill {
+  height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, var(--neon), var(--coral));
+  animation: launchBarFill 13s cubic-bezier(0.4,0,0.2,1) 1s forwards;
+  width: 0%;
+}
+@keyframes launchBarFill {
+  0% { width: 0%; }
+  60% { width: 80%; }
+  100% { width: 100%; }
+}
+.launch-loader-txt {
+  font-size: 10px; color: var(--text3); font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+}
+</style>
+</head>
+<body>
+
+<!-- LAUNCH SCREEN -->
+<div id="launch-screen">
+  <div class="launch-orb launch-orb-1"></div>
+  <div class="launch-orb launch-orb-2"></div>
+  <div class="launch-orb launch-orb-3"></div>
+
+  <div class="launch-icon-wrap">
+    <div class="launch-icon-bg"></div>
+    <div class="launch-icon-pulse"></div>
+    <div class="launch-icon-svg">
+      <svg width="52" height="52" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Brain silhouette -->
+        <ellipse cx="26" cy="32" rx="18" ry="14" fill="rgba(255,255,255,0.08)"/>
+        <ellipse cx="26" cy="22" rx="14" ry="11" fill="rgba(255,255,255,0.12)"/>
+        <!-- Folds -->
+        <path d="M14 24 Q26 18 38 24" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        <path d="M17 30 Q26 26 35 30" stroke="rgba(255,255,255,0.2)" stroke-width="1" fill="none" stroke-linecap="round"/>
+        <!-- Glow dots -->
+        <circle cx="20" cy="34" r="3.5" fill="#a78bfa" opacity="0.9"/>
+        <circle cx="32" cy="28" r="3" fill="#f472b6" opacity="0.85"/>
+        <circle cx="26" cy="36" r="2.5" fill="#34d399" opacity="0.8"/>
+        <!-- Connecting lines -->
+        <line x1="20" y1="34" x2="26" y2="36" stroke="rgba(167,139,250,0.5)" stroke-width="1"/>
+        <line x1="32" y1="28" x2="26" y2="36" stroke="rgba(244,114,182,0.5)" stroke-width="1"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="launch-title-wrap">
+    <div class="launch-title">Inside<br><span>Me</span></div>
+  </div>
+  <div class="launch-tagline">understand your emotions &amp; mind</div>
+
+  <div class="launch-pills">
+    <span class="launch-pill">🧠 Brain Science</span>
+    <span class="launch-pill">🎮 Bias Game</span>
+    <span class="launch-pill">📔 Emotion Diary</span>
+  </div>
+
+  <div class="launch-loader">
+    <div class="launch-bar-bg">
+      <div class="launch-bar-fill"></div>
+    </div>
+    <div class="launch-loader-txt">Loading your mind…</div>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- STATUS BAR -->
+  <div class="status-bar">
+    <span id="clock">9:41</span>
+    <span style="display:flex;gap:5px;align-items:center">
+      <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="3" width="2" height="7" rx="1" opacity="0.4"/><rect x="3" y="2" width="2" height="8" rx="1" opacity="0.6"/><rect x="6" y="1" width="2" height="9" rx="1" opacity="0.8"/><rect x="9" y="0" width="2" height="10" rx="1"/></svg>
+      <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="1" y="1" width="13" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.5"/><rect x="2.5" y="2.5" width="8" height="6" rx="1" opacity="0.85"/><rect x="14.5" y="3.5" width="1" height="4" rx="0.5" opacity="0.5"/></svg>
+    </span>
+  </div>
+
+  <!-- HEADER -->
+  <div class="app-header">
+    <div class="app-header-row">
+      <div class="app-title">Inside<br><span>Me</span></div>
+      <div class="header-pill" id="header-pill">calm</div>
+    </div>
+  </div>
+
+  <!-- SCREENS -->
+  <div class="screens">
+
+    <!-- ===== BRAIN / EMOTION SCREEN ===== -->
+    <div class="screen active" id="screen-emotion">
+      <div class="emotion-scroll">
+
+        <div class="brain-stage">
+          <div class="brain-glow" id="brain-glow"></div>
+          <div class="brain-canvas-wrap">
+            <svg id="brain-svg" viewBox="0 0 220 220" width="220" height="220">
+              <!-- Outer brain shape -->
+              <ellipse id="b-body" cx="110" cy="128" rx="84" ry="68" fill="#141424"/>
+              <ellipse id="b-top" cx="110" cy="84" rx="68" ry="54" fill="#1c1c30"/>
+              <!-- Folds -->
+              <path d="M60,96 Q110,72 160,96" stroke="#2a2840" stroke-width="1.8" fill="none" opacity="0.7"/>
+              <path d="M72,112 Q110,100 148,112" stroke="#2a2840" stroke-width="1.2" fill="none" opacity="0.5"/>
+              <path d="M110,72 Q110,128 110,128" stroke="#22203a" stroke-width="1" fill="none" stroke-dasharray="4,3" opacity="0.5"/>
+              <!-- Amygdala -->
+              <ellipse id="b-amy" cx="82" cy="148" rx="25" ry="15" fill="#2a2840" opacity="0.7"/>
+              <!-- PFC -->
+              <ellipse id="b-pfc" cx="142" cy="112" rx="28" ry="17" fill="#2a2840" opacity="0.6"/>
+              <!-- Reward system -->
+              <ellipse id="b-reward" cx="110" cy="145" rx="18" ry="11" fill="#22203a" opacity="0.5"/>
+              <!-- Labels -->
+              <text x="82" y="153" text-anchor="middle" class="region-label">amygdala</text>
+              <text x="142" y="117" text-anchor="middle" class="region-label">prefrontal</text>
+              <text x="110" y="150" text-anchor="middle" class="region-label" id="b-reward-lbl" opacity="0">reward</text>
+              <!-- Shine -->
+              <ellipse cx="90" cy="68" rx="20" ry="12" fill="white" opacity="0.02"/>
+              <!-- State text -->
+              <text id="b-state" x="110" y="212" text-anchor="middle" font-family="'Syne',sans-serif" font-size="10" font-weight="700" fill="#45435e" letter-spacing="1.5">CALM STATE</text>
+            </svg>
+          </div>
+          <div class="brain-badge-row">
+            <div class="brain-state-dot" id="brain-dot"></div>
+            <div class="brain-state-txt" id="brain-state-txt">Balanced &amp; clear</div>
+          </div>
+        </div>
+
+        <div class="chips-row">
+          <button class="chip" onclick="quickEmotion('happy')">😊 Happy</button>
+          <button class="chip" onclick="quickEmotion('stress')">😤 Stressed</button>
+          <button class="chip" onclick="quickEmotion('fear')">😰 Anxious</button>
+          <button class="chip" onclick="quickEmotion('calm')">😌 Calm</button>
+          <button class="chip" onclick="quickEmotion('angry')">😡 Angry</button>
+          <button class="chip" onclick="quickEmotion('excited')">🤩 Excited</button>
+          <button class="chip" onclick="quickEmotion('love')">🥰 Love</button>
+          <button class="chip" onclick="quickEmotion('disgust')">🤢 Disgust</button>
+          <button class="chip" onclick="quickEmotion('surprised')">😲 Surprised</button>
+        </div>
+
+        <div class="region-info" id="region-info">
+          <div class="reg-chip" id="reg-amy">
+            <div class="reg-chip-name">Amygdala</div>
+            <div class="reg-chip-status" id="amy-status">Resting</div>
+          </div>
+          <div class="reg-chip" id="reg-pfc">
+            <div class="reg-chip-name">Prefrontal Cortex</div>
+            <div class="reg-chip-status" id="pfc-status">Active</div>
+          </div>
+          <div class="reg-chip" id="reg-reward">
+            <div class="reg-chip-name">Reward System</div>
+            <div class="reg-chip-status" id="reward-status">Idle</div>
+          </div>
+        </div>
+
+        <div class="result-card" id="result-card">
+          <div class="result-top">
+            <span class="result-emotion" id="res-emotion">Calm</span>
+            <span class="result-pct" id="res-pct">0%</span>
+          </div>
+          <div class="conf-bar-bg"><div class="conf-bar-fill" id="res-bar" style="width:0%"></div></div>
+          <div class="result-desc" id="res-desc"></div>
+        </div>
+
+        <div class="input-area">
+          <textarea class="feel-input" id="feel-input" placeholder="How are you feeling right now? Describe it..." rows="3"></textarea>
+          <button class="ai-btn" id="ai-btn" onclick="analyzeEmotion()">✨ Analyze my emotions with AI</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== FRUIT NINJA BIAS GAME ===== -->
+    <div class="screen" id="screen-ninja" style="overflow:hidden;">
+
+      <!-- SPLASH -->
+      <div class="ninja-splash" id="ninja-splash">
+        <div class="splash-emoji">🧠⚡</div>
+        <div class="splash-title">Slash the<br><span>Bias!</span></div>
+        <div class="splash-desc">Bubbles fly across the screen. Slash the correct bias — and avoid the bombs!</div>
+        <div class="splash-rules">
+          <div class="rule-row"><div class="rule-icon">🟢</div><span>Green bubble = correct bias → <strong>slash it!</strong></span></div>
+          <div class="rule-row"><div class="rule-icon">🔴</div><span>Red bubbles = wrong answers → avoid!</span></div>
+          <div class="rule-row"><div class="rule-icon">💣</div><span>Bomb bubble = lose a life if slashed</span></div>
+          <div class="rule-row"><div class="rule-icon">⏱️</div><span>Time limit per round — be fast!</span></div>
+        </div>
+        <button class="splash-btn" onclick="startNinjaGame()">Let's Go! 🔥</button>
+      </div>
+
+      <!-- HUD -->
+      <div class="ninja-hud" id="ninja-hud" style="display:none">
+        <div>
+          <div style="font-size:10px;color:var(--text3);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">Score</div>
+          <div class="hud-score" id="ninja-score">0</div>
+        </div>
+        <div class="hud-right">
+          <div class="hud-lives" id="hud-lives">
+            <span class="hud-life">❤️</span>
+            <span class="hud-life">❤️</span>
+            <span class="hud-life">❤️</span>
+          </div>
+          <div class="hud-timer-bar-bg">
+            <div class="hud-timer-bar" id="timer-bar" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENARIO -->
+      <div class="scenario-panel" id="scenario-panel" style="display:none">
+        <div class="scenario-label">Identify the bias 👇</div>
+        <div class="scenario-text" id="scenario-text">Loading...</div>
+      </div>
+
+      <!-- SLASH ARENA -->
+      <div class="slash-arena" id="slash-arena" style="display:none">
+        <div class="arena-grid"></div>
+        <!-- Bubbles injected here -->
+      </div>
+
+      <!-- GAME OVER -->
+      <div class="game-over-screen" id="game-over">
+        <div class="go-emoji" id="go-emoji">🎉</div>
+        <div class="go-title" id="go-title">Game Over!</div>
+        <div class="go-score-block">
+          <div class="go-score-num" id="go-score">0</div>
+          <div class="go-score-label">Points</div>
+        </div>
+        <div class="go-accuracy" id="go-accuracy">Accuracy: 0%</div>
+        <div class="go-name-row">
+          <input type="text" class="go-name-input" id="go-name" placeholder="Your name..." maxlength="18"/>
+          <button class="go-save-btn" onclick="saveNinjaScore()">Save</button>
+        </div>
+        <button class="go-play-btn" onclick="startNinjaGame()">Play Again 🔥</button>
+      </div>
+
+    </div>
+
+    <!-- ===== LEADERBOARD ===== -->
+    <div class="screen" id="screen-lb">
+      <div class="lb-scroll">
+        <div class="lb-hero">
+          <div class="lb-hero-title">🏆 Leaderboard</div>
+          <div class="lb-hero-sub">Top bias-slashers of all time</div>
+        </div>
+
+        <div class="lb-current">
+          <div>
+            <div class="lb-cur-label">Your latest score</div>
+            <div class="lb-cur-score" id="lb-cur-score">—</div>
+          </div>
+          <button onclick="switchScreen('ninja')" style="background:rgba(167,139,250,0.12);border:1px solid rgba(167,139,250,0.3);color:var(--neon2);border-radius:999px;padding:8px 16px;font-family:var(--fd);font-size:12px;font-weight:700;cursor:pointer">Play now</button>
+        </div>
+
+        <div class="lb-save-row">
+          <input type="text" class="lb-name-inp" id="lb-name" placeholder="Your name..." maxlength="18"/>
+          <button class="lb-save-btn" onclick="saveScoreFromLB()">Save score</button>
+        </div>
+
+        <div class="lb-section">
+          <div class="lb-sec-label">Top players</div>
+          <div class="lb-list" id="lb-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== EMOTIONAL DIARY / FIRST-AID KIT ===== -->
+    <div class="screen" id="screen-diary">
+      <div class="diary-scroll">
+        <div class="diary-hero">
+          <div class="diary-hero-icon">📔</div>
+          <div class="diary-hero-title">Emotional First-Aid Kit</div>
+          <div class="diary-hero-sub">Write freely. AI reads between the lines.</div>
+        </div>
+
+        <!-- streak / stats row -->
+        <div class="diary-stats-row">
+          <div class="diary-stat">
+            <div class="diary-stat-num" id="diary-streak">0</div>
+            <div class="diary-stat-lbl">Day Streak 🔥</div>
+          </div>
+          <div class="diary-stat">
+            <div class="diary-stat-num" id="diary-entries">0</div>
+            <div class="diary-stat-lbl">Entries</div>
+          </div>
+          <div class="diary-stat">
+            <div class="diary-stat-num" id="diary-mood-avg">—</div>
+            <div class="diary-stat-lbl">Avg Mood</div>
+          </div>
+        </div>
+
+        <!-- write area -->
+        <div class="diary-card">
+          <div class="diary-card-top">
+            <span class="diary-date" id="diary-today-date"></span>
+            <span class="diary-privacy-badge">🔒 Private</span>
+          </div>
+          <textarea class="diary-input" id="diary-input" placeholder="How are you feeling today? Write whatever's on your mind — no one can see this but you..." rows="5"></textarea>
+          <div class="diary-mood-row">
+            <span class="diary-mood-label">Mood check-in:</span>
+            <div class="diary-mood-btns" id="diary-mood-btns">
+              <button class="mood-btn" data-mood="5" onclick="selectMood(5)">😄</button>
+              <button class="mood-btn" data-mood="4" onclick="selectMood(4)">🙂</button>
+              <button class="mood-btn" data-mood="3" onclick="selectMood(3)">😐</button>
+              <button class="mood-btn" data-mood="2" onclick="selectMood(2)">😔</button>
+              <button class="mood-btn" data-mood="1" onclick="selectMood(1)">😢</button>
+            </div>
+          </div>
+          <button class="diary-btn" id="diary-btn" onclick="analyzeDiary()">✨ Analyze & Save Entry</button>
+        </div>
+
+        <!-- AI result / first aid -->
+        <div class="firstaid-card" id="firstaid-card">
+          <div class="firstaid-header">
+            <div class="firstaid-icon" id="firstaid-icon">🌿</div>
+            <div>
+              <div class="firstaid-title" id="firstaid-title">Your emotional snapshot</div>
+              <div class="firstaid-subtitle" id="firstaid-subtitle">Based on today's entry</div>
+            </div>
+          </div>
+          <div class="firstaid-alert" id="firstaid-alert" style="display:none"></div>
+          <div class="firstaid-insight" id="firstaid-insight"></div>
+
+          <!-- Grounding exercises -->
+          <div class="exercises-title">🎯 Tailored exercises for you</div>
+          <div class="exercises-list" id="exercises-list"></div>
+
+          <!-- Specialist contact -->
+          <div class="specialist-box" id="specialist-box" style="display:none">
+            <div class="specialist-icon">🏥</div>
+            <div class="specialist-text">
+              <div class="specialist-title">Consider speaking to someone</div>
+              <div class="specialist-desc">Your entries suggest you might benefit from professional support. That's a sign of strength, not weakness.</div>
+            </div>
+            <div class="specialist-links">
+              <a class="specialist-link" href="tel:988">📞 Crisis Line: 988</a>
+              <a class="specialist-link" href="https://www.crisistextline.org" target="_blank">💬 Text HOME to 741741</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Past entries -->
+        <div class="past-entries-section">
+          <div class="past-entries-title">📅 Past Entries</div>
+          <div id="past-entries-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== BIO-SHIELD ===== -->
+    <div class="screen" id="screen-bioshield">
+      <div class="bio-scroll">
+        <div class="bio-hero">
+          <div class="bio-hero-icon">🛡️</div>
+          <div class="bio-hero-title">Bio-Shield</div>
+          <div class="bio-hero-sub">Your body's stress signals, decoded</div>
+        </div>
+
+        <!-- Watch face widget -->
+        <div class="watch-widget">
+          <div class="watch-face">
+            <svg viewBox="0 0 160 160" width="160" height="160">
+              <!-- watch body -->
+              <rect x="15" y="15" width="130" height="130" rx="32" fill="#1c1c30" stroke="rgba(167,139,250,0.3)" stroke-width="2"/>
+              <!-- HRV arc background -->
+              <circle cx="80" cy="80" r="54" fill="none" stroke="#2a2840" stroke-width="8"/>
+              <!-- HRV arc fill -->
+              <circle id="hrv-arc" cx="80" cy="80" r="54" fill="none" stroke="#34d399" stroke-width="8"
+                stroke-dasharray="339" stroke-dashoffset="100" stroke-linecap="round"
+                transform="rotate(-90 80 80)" style="transition:stroke-dashoffset 1s ease,stroke 0.8s"/>
+              <!-- heart -->
+              <text x="80" y="68" text-anchor="middle" font-size="22">❤️</text>
+              <!-- BPM -->
+              <text id="bpm-display" x="80" y="92" text-anchor="middle" font-family="'Syne',sans-serif" font-size="26" font-weight="800" fill="#f0eeff">72</text>
+              <text x="80" y="107" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="10" fill="#8885a8">BPM</text>
+              <!-- HRV label -->
+              <text id="hrv-label" x="80" y="124" text-anchor="middle" font-family="'Space Grotesk',sans-serif" font-size="9" font-weight="600" fill="#34d399">HRV: GOOD</text>
+            </svg>
+          </div>
+          <div class="watch-status">
+            <div class="watch-status-dot" id="watch-dot" style="background:#34d399"></div>
+            <span class="watch-status-txt" id="watch-status-txt">Monitoring active</span>
+          </div>
+        </div>
+
+        <!-- Zone indicator -->
+        <div class="zone-card" id="zone-card">
+          <div class="zone-icon" id="zone-icon">🟢</div>
+          <div class="zone-info">
+            <div class="zone-name" id="zone-name">Green Zone</div>
+            <div class="zone-desc" id="zone-desc">Your nervous system is balanced. Keep it up!</div>
+          </div>
+        </div>
+
+        <!-- HRV Chart -->
+        <div class="hrv-chart-card">
+          <div class="hrv-chart-title">HRV Trend (last 60s)</div>
+          <canvas id="hrv-canvas" width="380" height="80" style="width:100%;height:80px;border-radius:8px;"></canvas>
+        </div>
+
+        <!-- Metrics row -->
+        <div class="bio-metrics-row">
+          <div class="bio-metric">
+            <div class="bio-metric-val" id="metric-hrv">48<span>ms</span></div>
+            <div class="bio-metric-lbl">HRV</div>
+          </div>
+          <div class="bio-metric">
+            <div class="bio-metric-val" id="metric-stress">Low<span></span></div>
+            <div class="bio-metric-lbl">Stress</div>
+          </div>
+          <div class="bio-metric">
+            <div class="bio-metric-val" id="metric-recovery">Good<span></span></div>
+            <div class="bio-metric-lbl">Recovery</div>
+          </div>
+        </div>
+
+        <!-- Alert / recommendation -->
+        <div class="bio-alert-card" id="bio-alert-card">
+          <div class="bio-alert-icon" id="bio-alert-icon">✅</div>
+          <div class="bio-alert-body">
+            <div class="bio-alert-title" id="bio-alert-title">All systems balanced</div>
+            <div class="bio-alert-desc" id="bio-alert-desc">Your HRV indicates healthy autonomic balance. Great time to focus or learn.</div>
+          </div>
+        </div>
+
+        <!-- Interventions -->
+        <div class="bio-interventions" id="bio-interventions"></div>
+
+        <!-- Simulate controls (replaces smartwatch API) -->
+        <div class="bio-simulate-card">
+          <div class="bio-simulate-title">⌚ Simulate Stress Level</div>
+          <div class="bio-simulate-desc">No smartwatch? Simulate your body's state to explore interventions.</div>
+          <div class="bio-sim-btns">
+            <button class="bio-sim-btn green" onclick="simulateZone('calm')">😌 Calm</button>
+            <button class="bio-sim-btn yellow" onclick="simulateZone('elevated')">😤 Elevated</button>
+            <button class="bio-sim-btn red" onclick="simulateZone('high')">🚨 High Stress</button>
+            <button class="bio-sim-btn purple" onclick="simulateZone('rollercoaster')">🎢 Rollercoaster</button>
+          </div>
+        </div>
+
+        <!-- Screen break timer -->
+        <div class="screen-break-card" id="screen-break-card" style="display:none">
+          <div class="sb-header">
+            <span class="sb-icon">📵</span>
+            <div>
+              <div class="sb-title">Screen Break Recommended</div>
+              <div class="sb-sub">Your stress is elevated. Step away for a moment.</div>
+            </div>
+          </div>
+          <div class="sb-timer" id="sb-timer">5:00</div>
+          <button class="sb-btn" id="sb-btn" onclick="toggleBreakTimer()">▶ Start Break Timer</button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== PUBERTY GUIDE ===== -->
+    <div class="screen" id="screen-puberty">
+      <div class="pub-scroll">
+        <div class="pub-hero">
+          <div class="pub-hero-icon">🌱</div>
+          <div class="pub-hero-title">Puberty Guide</div>
+          <div class="pub-hero-sub">Doctor-verified · Anonymous · Safe</div>
+        </div>
+
+        <!-- Tab switcher -->
+        <div class="pub-tabs">
+          <button class="pub-tab active" id="ptab-guide" onclick="switchPubTab('guide')">📚 Guide</button>
+          <button class="pub-tab" id="ptab-forum" onclick="switchPubTab('forum')">💬 Forum</button>
+          <button class="pub-tab" id="ptab-ask" onclick="switchPubTab('ask')">🤖 Ask AI</button>
+        </div>
+
+        <!-- GUIDE TAB -->
+        <div class="pub-panel active" id="ppanel-guide">
+          <div class="pub-search-row">
+            <input class="pub-search" id="pub-search" type="text" placeholder="🔍 Search topics..." oninput="filterTopics(this.value)"/>
+          </div>
+          <div class="pub-category-row">
+            <button class="pub-cat active" onclick="filterCat(this,'all')">All</button>
+            <button class="pub-cat" onclick="filterCat(this,'body')">Body</button>
+            <button class="pub-cat" onclick="filterCat(this,'hormones')">Hormones</button>
+            <button class="pub-cat" onclick="filterCat(this,'mental')">Mental</button>
+            <button class="pub-cat" onclick="filterCat(this,'social')">Social</button>
+          </div>
+          <div id="pub-topics-list"></div>
+          <div class="pub-verified-badge">✅ All content reviewed by licensed physicians and adolescent health specialists</div>
+        </div>
+
+        <!-- FORUM TAB -->
+        <div class="pub-panel" id="ppanel-forum">
+          <div class="forum-anon-banner">
+            <span>👤</span>
+            <div>
+              <div class="forum-anon-title">100% Anonymous</div>
+              <div class="forum-anon-sub">Your identity is never stored. All posts use random names.</div>
+            </div>
+          </div>
+          <!-- Post composer -->
+          <div class="forum-compose">
+            <div class="forum-compose-top">
+              <span class="forum-anon-tag" id="forum-user-tag">🐬 OceanDolphin</span>
+              <button class="forum-refresh-name" onclick="refreshForumName()" title="Get new name">🔄</button>
+            </div>
+            <textarea class="forum-input" id="forum-input" placeholder="Share something on your mind — you're not alone..." rows="3"></textarea>
+            <div class="forum-tag-row">
+              <span class="forum-tag-label">Topic:</span>
+              <select class="forum-tag-select" id="forum-tag">
+                <option value="general">💬 General</option>
+                <option value="body">🧍 Body changes</option>
+                <option value="feelings">💜 Feelings</option>
+                <option value="school">📚 School pressure</option>
+                <option value="relationships">💞 Relationships</option>
+                <option value="identity">🌈 Identity</option>
+              </select>
+            </div>
+            <button class="forum-post-btn" onclick="postToForum()">Post Anonymously 🕊️</button>
+          </div>
+          <!-- Posts feed -->
+          <div class="forum-feed" id="forum-feed"></div>
+        </div>
+
+        <!-- ASK AI TAB -->
+        <div class="pub-panel" id="ppanel-ask">
+          <div class="ask-intro">
+            <div class="ask-intro-icon">🤖</div>
+            <div class="ask-intro-title">Ask the Guide</div>
+            <div class="ask-intro-desc">Ask any question about puberty, your body, emotions, or growing up. Completely private — powered by AI, reviewed by doctors.</div>
+          </div>
+          <div class="ask-suggested">
+            <div class="ask-sug-label">Suggested questions:</div>
+            <div class="ask-sug-row">
+              <button class="ask-sug-chip" onclick="askAI('Why is my mood changing so often?')">Why is my mood changing so often?</button>
+              <button class="ask-sug-chip" onclick="askAI('What is happening to my body during puberty?')">What happens to my body?</button>
+              <button class="ask-sug-chip" onclick="askAI('How do I deal with peer pressure?')">How to handle peer pressure?</button>
+              <button class="ask-sug-chip" onclick="askAI('Is it normal to feel lonely sometimes?')">Is it normal to feel lonely?</button>
+              <button class="ask-sug-chip" onclick="askAI('What are hormones and what do they do?')">What are hormones?</button>
+              <button class="ask-sug-chip" onclick="askAI('How can I manage stress at school?')">Managing school stress?</button>
+            </div>
+          </div>
+          <div class="ask-chat" id="ask-chat"></div>
+          <div class="ask-input-row">
+            <input class="ask-input" id="ask-input" type="text" placeholder="Ask anything..." onkeydown="if(event.key==='Enter')askAI()"/>
+            <button class="ask-send-btn" onclick="askAI()">→</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- end .screens -->
+
+
+  <nav class="nav-bar">
+    <button class="nav-item active" id="nav-emotion" onclick="switchScreen('emotion')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <ellipse cx="12" cy="13.5" rx="8" ry="7"/><ellipse cx="12" cy="9.5" rx="6.5" ry="5"/>
+          <circle cx="9.5" cy="15" r="1.5" fill="currentColor" stroke="none" opacity="0.5"/>
+          <circle cx="14.5" cy="11.5" r="2" fill="currentColor" stroke="none" opacity="0.4"/>
+        </svg>
+      </div>
+      <span class="nav-label">Brain</span>
+    </button>
+    <button class="nav-item" id="nav-diary" onclick="switchScreen('diary')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+          <line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/>
+        </svg>
+      </div>
+      <span class="nav-label">Diary</span>
+    </button>
+    <button class="nav-item" id="nav-bioshield" onclick="switchScreen('bioshield')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-7-4.5-7-10V5l7-3 7 3v6c0 5.5-7 10-7 10z"/>
+          <polyline points="8 12 11 15 16 10"/>
+        </svg>
+      </div>
+      <span class="nav-label">Bio-Shield</span>
+    </button>
+    <button class="nav-item" id="nav-puberty" onclick="switchScreen('puberty')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </div>
+      <span class="nav-label">Guide</span>
+    </button>
+    <button class="nav-item" id="nav-ninja" onclick="switchScreen('ninja')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 17 L21 7"/><path d="M8 19 L16 5"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" opacity="0.4"/>
+        </svg>
+      </div>
+      <span class="nav-label">Slash</span>
+    </button>
+    <button class="nav-item" id="nav-lb" onclick="switchScreen('lb')">
+      <div class="nav-icon-wrap">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <rect x="9" y="11" width="6" height="10" rx="1.5"/><rect x="2" y="14" width="7" height="7" rx="1.5"/>
+          <rect x="15" y="8" width="7" height="13" rx="1.5"/>
+          <circle cx="12" cy="5" r="2.5" fill="currentColor" stroke="none" opacity="0.5"/>
+        </svg>
+      </div>
+      <span class="nav-label">Scores</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+// ===== EMOTION CONFIG =====
+const EMOTIONS = {
+  happy: {
+    body:'#251e0a', top:'#3a2f0f', amy:'#b37a1a', pfc:'#3a2c0a', reward:'#c49b2a',
+    glow:'rgba(251,191,36,0.08)', dot:'#fbbf24', state:'HAPPY STATE',
+    badge:'Happy 😊', txt:'Dopamine rising!',
+    msg:'Your reward system is lighting up 🎉 Dopamine and serotonin are flowing, making you feel good. Your prefrontal cortex is engaged, helping you think clearly and positively.',
+    anim:'anim-glow', chipClass:'c-happy', confColor:'var(--gold)',
+    amyStatus:'Relaxed', pfcStatus:'Engaged ✦', rewardStatus:'Active! 🔥',
+    amyActive:false, pfcActive:true, rewardActive:true,
+  },
+  stress: {
+    body:'#250a0a', top:'#3d1212', amy:'#c0392b', pfc:'#1a0808', reward:'#1a0808',
+    glow:'rgba(251,113,133,0.1)', dot:'#fb7185', state:'STRESS STATE',
+    badge:'Stressed 😤', txt:'Amygdala hijack!',
+    msg:'⚡ Your amygdala is firing hard — your brain is in threat-response mode. Rational thinking from the prefrontal cortex gets suppressed. Your body is ready to fight or flee.',
+    anim:'anim-pulse', chipClass:'c-stress', confColor:'var(--coral)',
+    amyStatus:'Overactive! ⚡', pfcStatus:'Suppressed ↓', rewardStatus:'Offline',
+    amyActive:true, pfcActive:false, rewardActive:false,
+  },
+  fear: {
+    body:'#0e0c26', top:'#17154a', amy:'#5a52c8', pfc:'#0c0b20', reward:'#0c0b20',
+    glow:'rgba(167,139,250,0.12)', dot:'#a78bfa', state:'FEAR STATE',
+    badge:'Anxious 😰', txt:'Fight-or-flight!',
+    msg:'😨 Fight-or-flight response triggered. Your amygdala is hijacking rational thought. Stress hormones like cortisol are released, making it hard to think calmly.',
+    anim:'anim-shake', chipClass:'c-fear', confColor:'var(--neon2)',
+    amyStatus:'Alert! 🚨', pfcStatus:'Disrupted ✗', rewardStatus:'Blocked',
+    amyActive:true, pfcActive:false, rewardActive:false,
+  },
+  calm: {
+    body:'#0a1a18', top:'#0f2422', amy:'#1a4a3a', pfc:'#0e2830', reward:'#0e2830',
+    glow:'rgba(52,211,153,0.07)', dot:'#34d399', state:'CALM STATE',
+    badge:'Calm 😌', txt:'Balanced & clear',
+    msg:'✨ All systems balanced. Your prefrontal cortex is fully active, supporting clear thinking and good decisions. This is your optimal state for learning and creativity.',
+    anim:'anim-glow', chipClass:'c-calm', confColor:'var(--mint)',
+    amyStatus:'At rest', pfcStatus:'Fully active ✦', rewardStatus:'Steady',
+    amyActive:false, pfcActive:true, rewardActive:false,
+  },
+  angry: {
+    body:'#2a0808', top:'#400a0a', amy:'#dc2626', pfc:'#1a0606', reward:'#1a0606',
+    glow:'rgba(239,68,68,0.12)', dot:'#ef4444', state:'ANGER STATE',
+    badge:'Angry 😡', txt:'Red alert — cortisol spike!',
+    msg:'🔥 Anger floods your amygdala with adrenaline and cortisol. Your prefrontal cortex gets drowned out, making calm thinking very hard. Anger is your brain screaming that a boundary was crossed.',
+    anim:'anim-shake', chipClass:'c-angry', confColor:'#ef4444',
+    amyStatus:'Flooded! 🔥', pfcStatus:'Overwhelmed ✗', rewardStatus:'Blocked',
+    amyActive:true, pfcActive:false, rewardActive:false,
+  },
+  excited: {
+    body:'#221608', top:'#352212', amy:'#b85c10', pfc:'#1a1208', reward:'#c4711a',
+    glow:'rgba(251,146,60,0.1)', dot:'#fb923c', state:'EXCITED STATE',
+    badge:'Excited 🤩', txt:'Dopamine surge!',
+    msg:'⚡ Your reward circuit is in overdrive! Dopamine floods your brain anticipating something great. Your amygdala is engaged but in a positive way — you\'re alert, energised, and ready to dive in.',
+    anim:'anim-pulse', chipClass:'c-excited', confColor:'#fb923c',
+    amyStatus:'Energised ✦', pfcStatus:'Engaged', rewardStatus:'Surge! ⚡',
+    amyActive:true, pfcActive:true, rewardActive:true,
+  },
+  love: {
+    body:'#280d1e', top:'#3d1230', amy:'#be185d', pfc:'#1a0a14', reward:'#c2185b',
+    glow:'rgba(244,114,182,0.1)', dot:'#f472b6', state:'LOVE STATE',
+    badge:'Love 🥰', txt:'Oxytocin bonding!',
+    msg:'💖 Love releases oxytocin — the bonding hormone — along with dopamine and serotonin. Your reward system is fully lit. The prefrontal cortex softens judgement, making you feel safe and connected.',
+    anim:'anim-glow', chipClass:'c-love', confColor:'#f472b6',
+    amyStatus:'Softened 💕', pfcStatus:'Warm & open', rewardStatus:'Glowing 💖',
+    amyActive:false, pfcActive:true, rewardActive:true,
+  },
+  disgust: {
+    body:'#141f08', top:'#1e2f0a', amy:'#4d7c0f', pfc:'#121a06', reward:'#121a06',
+    glow:'rgba(132,204,22,0.08)', dot:'#84cc16', state:'DISGUST STATE',
+    badge:'Disgust 🤢', txt:'Avoidance signal!',
+    msg:'🤢 Disgust activates the insula — your brain\'s "this is wrong" alarm. It evolved to protect you from harm. Your amygdala triggers an avoidance response while the reward system shuts down completely.',
+    anim:'anim-shake', chipClass:'c-disgust', confColor:'#84cc16',
+    amyStatus:'Alert! ⚠️', pfcStatus:'Guarded', rewardStatus:'Offline',
+    amyActive:true, pfcActive:false, rewardActive:false,
+  },
+  surprised: {
+    body:'#1a1408', top:'#2a2008', amy:'#b8970f', pfc:'#1a1808', reward:'#c4a81a',
+    glow:'rgba(251,191,36,0.09)', dot:'#fbbf24', state:'SURPRISE STATE',
+    badge:'Surprised 😲', txt:'Prediction error!',
+    msg:'😲 Surprise is a prediction error — your brain expected one thing and got another! Norepinephrine spikes instantly, sharpening your attention. Your brain rapidly rewires to make sense of the unexpected.',
+    anim:'anim-pulse', chipClass:'c-surprised', confColor:'var(--gold)',
+    amyStatus:'Startled! ⚡', pfcStatus:'Recalibrating…', rewardStatus:'Spiking',
+    amyActive:true, pfcActive:true, rewardActive:true,
+  },
+};
+
+const SCENARIOS = [
+  {q:'You only read news articles that confirm what you already believe, ignoring anything that challenges your views.',
+   a:'Confirmation Bias',opts:['Confirmation Bias','Anchoring Bias','Halo Effect','Optimism Bias'],
+   ex:'Confirmation Bias: We naturally seek out information that confirms our existing beliefs and dismiss evidence that contradicts them. This creates an echo chamber in our minds.'},
+  {q:'You rely heavily on the first price you heard when deciding if a deal is good — like seeing "was $200, now $80".',
+   a:'Anchoring Bias',opts:['Availability Bias','Anchoring Bias','Sunk Cost Fallacy','Bandwagon Effect'],
+   ex:'Anchoring Bias: The first piece of information we receive acts like an anchor. We compare everything else to that initial number, even if it was set artificially.'},
+  {q:'After watching news stories about plane crashes, you start to think flying is extremely dangerous, more than driving.',
+   a:'Availability Bias',opts:['Halo Effect','Availability Bias','Dunning-Kruger Effect','Optimism Bias'],
+   ex:"Availability Bias: We judge how likely something is by how easily examples pop into our head. Dramatic events are memorable, so they feel more common than they actually are."},
+  {q:'A new student is attractive and friendly, so you automatically assume they must also be smart and talented.',
+   a:'Halo Effect',opts:['Halo Effect','Anchoring Bias','Bandwagon Effect','Sunk Cost Fallacy'],
+   ex:'Halo Effect: A positive impression in one area — like looks or personality — spills over into unrelated areas. One good trait makes us assume other good traits exist too.'},
+  {q:"You keep playing a mobile game you don't enjoy anymore because you already spent money on it.",
+   a:'Sunk Cost Fallacy',opts:['Optimism Bias','Halo Effect','Sunk Cost Fallacy','Confirmation Bias'],
+   ex:"Sunk Cost Fallacy: We keep investing in something because of what we've already put in, even when logic says to stop. Past costs shouldn't drive future choices."},
+  {q:'You believe bad things are less likely to happen to you compared to your friends — you feel kind of immune.',
+   a:'Optimism Bias',opts:['Dunning-Kruger Effect','Optimism Bias','Availability Bias','Anchoring Bias'],
+   ex:"Optimism Bias: We tend to believe we're less at risk than others. This makes us underestimate real dangers to ourselves while correctly assessing risks for other people."},
+  {q:'A beginner at guitar thinks they sound amazing, while a professional musician is full of self-doubt.',
+   a:'Dunning-Kruger Effect',opts:['Dunning-Kruger Effect','Bandwagon Effect','Confirmation Bias','Halo Effect'],
+   ex:"Dunning-Kruger Effect: People with limited knowledge overestimate how much they know. True experts understand how complex the subject is, making them more humble."},
+  {q:"Everyone in your group is getting the new sneakers, so you want them too — even though you didn't care before.",
+   a:'Bandwagon Effect',opts:['Sunk Cost Fallacy','Bandwagon Effect','Optimism Bias','Availability Bias'],
+   ex:"Bandwagon Effect: We adopt beliefs or behaviors simply because they're popular. Social proof is a powerful force — 'everyone's doing it' becomes reason enough."},
+];
+
+// ===== STATE =====
+let ninjaScore = 0, ninjaLives = 3, ninjaAnswered = 0, ninjaCorrect = 0;
+let currentScenarioIdx = 0, gameRunning = false;
+let bubbles = [], bubbleTimer, questionTimer, timerInterval;
+let lastSlashTime = 0, comboCount = 0;
+let leaderboard = [];
+try { leaderboard = JSON.parse(localStorage.getItem('insideme_lb2') || '[]'); } catch(e){}
+
+// ===== CLOCK =====
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.getHours() + ':' + String(now.getMinutes()).padStart(2,'0');
+}
+updateClock(); setInterval(updateClock, 10000);
+
+// ===== NAV =====
+const ALL_SCREENS = ['emotion','diary','bioshield','puberty','ninja','lb'];
+function switchScreen(name) {
+  ALL_SCREENS.forEach(s => {
+    document.getElementById('screen-'+s).classList.remove('active');
+    const navEl = document.getElementById('nav-'+s);
+    if(navEl) navEl.classList.remove('active');
+  });
+  document.getElementById('screen-'+name).classList.add('active');
+  const navActive = document.getElementById('nav-'+name);
+  if(navActive) navActive.classList.add('active');
+  if(name === 'lb') renderLB();
+  if(name === 'bioshield') initBioShield();
+  if(name === 'puberty') initPuberty();
+  if(name === 'diary') initDiary();
+}
+
+// ===== BRAIN =====
+function applyBrain(emotion) {
+  const c = EMOTIONS[emotion];
+  document.getElementById('b-body').setAttribute('fill', c.body);
+  document.getElementById('b-top').setAttribute('fill', c.top);
+  document.getElementById('b-amy').setAttribute('fill', c.amy);
+  document.getElementById('b-pfc').setAttribute('fill', c.pfc);
+  document.getElementById('b-reward').setAttribute('fill', c.reward);
+  document.getElementById('b-state').textContent = c.state;
+  document.getElementById('b-state').setAttribute('fill', c.dot);
+  document.getElementById('brain-dot').style.background = c.dot;
+  document.getElementById('brain-dot').style.boxShadow = '0 0 8px ' + c.dot;
+  document.getElementById('brain-state-txt').textContent = c.txt;
+  document.getElementById('brain-state-txt').style.color = c.dot;
+  document.getElementById('brain-glow').style.background =
+    'radial-gradient(circle, ' + c.glow + ' 0%, transparent 65%)';
+  document.getElementById('header-pill').textContent = emotion;
+
+  const brainSvg = document.getElementById('brain-svg');
+  brainSvg.classList.remove('anim-pulse','anim-shake','anim-glow');
+  if(c.anim) brainSvg.classList.add(c.anim);
+
+  // Region chips
+  const amyChip = document.getElementById('reg-amy');
+  const pfcChip = document.getElementById('reg-pfc');
+  const rewChip = document.getElementById('reg-reward');
+  [amyChip, pfcChip, rewChip].forEach(el => el.classList.remove('active-region'));
+  if(c.amyActive) amyChip.classList.add('active-region');
+  if(c.pfcActive) pfcChip.classList.add('active-region');
+  if(c.rewardActive) rewChip.classList.add('active-region');
+  document.getElementById('amy-status').textContent = c.amyStatus;
+  document.getElementById('pfc-status').textContent = c.pfcStatus;
+  document.getElementById('reward-status').textContent = c.rewardStatus;
+}
+
+function showResult(emotion, conf, msg) {
+  const c = EMOTIONS[emotion];
+  applyBrain(emotion);
+  const card = document.getElementById('result-card');
+  card.classList.add('show');
+  document.getElementById('res-emotion').textContent = c.badge;
+  document.getElementById('res-emotion').style.color = c.dot;
+  document.getElementById('res-pct').textContent = Math.round(conf*100)+'%';
+  document.getElementById('res-bar').style.width = Math.round(conf*100)+'%';
+  document.getElementById('res-bar').style.background = c.confColor;
+  document.getElementById('res-desc').textContent = msg || c.msg;
+}
+
+function quickEmotion(emotion) {
+  showResult(emotion, 0.85, EMOTIONS[emotion].msg);
+}
+
+async function analyzeEmotion() {
+  const text = document.getElementById('feel-input').value.trim();
+  if(!text) return;
+  const btn = document.getElementById('ai-btn');
+  btn.disabled = true;
+  btn.innerHTML = '🔍 Reading your emotions<span class="dot-anim"></span>';
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:300,
+        messages:[{role:'user', content:
+          `Analyze the emotional state in this text. Respond ONLY as valid JSON, no extra text: {"emotion":"happy","confidence":0.87,"reason":"One sentence explanation of the emotion."}\nEmotion must be exactly one of: happy, stress, fear, calm, angry, excited, love, disgust, surprised\nText: "${text}"`
+        }]
+      })
+    });
+    const data = await resp.json();
+    const raw = data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(raw);
+    const emotion = ['happy','stress','fear','calm','angry','excited','love','disgust','surprised'].includes(parsed.emotion) ? parsed.emotion : 'calm';
+    const conf = Math.min(1, Math.max(0.4, parsed.confidence || 0.7));
+    showResult(emotion, conf, (parsed.reason ? parsed.reason + ' ' : '') + EMOTIONS[emotion].msg);
+  } catch(e) {
+    document.getElementById('result-card').classList.add('show');
+    document.getElementById('res-desc').textContent = 'Analysis failed. Check your connection and try again.';
+  }
+  btn.disabled = false;
+  btn.textContent = '✨ Analyze my emotions with AI';
+}
+
+// ===== FRUIT NINJA GAME =====
+const BUBBLE_COLORS = {
+  correct: { bg:'rgba(52,211,153,0.15)', border:'rgba(52,211,153,0.6)', glow:'#34d399', text:'#34d399', emoji:'🟢' },
+  wrong:   { bg:'rgba(251,113,133,0.15)', border:'rgba(251,113,133,0.5)', glow:'#fb7185', text:'#fb7185', emoji:'🔴' },
+  bomb:    { bg:'rgba(251,191,36,0.12)', border:'rgba(251,191,36,0.5)', glow:'#fbbf24', text:'#fbbf24', emoji:'💣' },
+};
+
+let arenaWidth = 0, arenaHeight = 0;
+const arena = () => document.getElementById('slash-arena');
+
+function startNinjaGame() {
+  document.getElementById('ninja-splash').style.display = 'none';
+  document.getElementById('ninja-hud').style.display = 'flex';
+  document.getElementById('scenario-panel').style.display = 'block';
+  document.getElementById('slash-arena').style.display = 'block';
+  document.getElementById('game-over').classList.remove('show');
+
+  ninjaScore = 0; ninjaLives = 3; ninjaAnswered = 0; ninjaCorrect = 0;
+  currentScenarioIdx = 0; gameRunning = true; comboCount = 0;
+
+  updateHUD();
+  clearBubbles();
+  loadScenario();
+  setupSlashListener();
+}
+
+function loadScenario() {
+  if(!gameRunning) return;
+  if(currentScenarioIdx >= SCENARIOS.length) { endGame(); return; }
+
+  const s = SCENARIOS[currentScenarioIdx];
+  document.getElementById('scenario-text').textContent = s.q;
+  clearBubbles();
+  clearTimeout(bubbleTimer);
+  clearInterval(timerInterval);
+
+  // Start timer
+  let timeLeft = 1;
+  document.getElementById('timer-bar').style.width = '100%';
+  document.getElementById('timer-bar').style.background = 'linear-gradient(90deg, var(--mint), var(--sky))';
+  timerInterval = setInterval(() => {
+    timeLeft -= 0.02;
+    document.getElementById('timer-bar').style.width = Math.max(0, timeLeft * 100) + '%';
+    if(timeLeft < 0.3) document.getElementById('timer-bar').style.background = 'linear-gradient(90deg, var(--coral), var(--gold))';
+    if(timeLeft <= 0) {
+      clearInterval(timerInterval);
+      clearBubbles();
+      timeoutPenalty();
+    }
+  }, 200);
+
+  // Spawn bubbles with stagger
+  spawnBubblesForScenario(s);
+}
+
+function spawnBubblesForScenario(scenario) {
+  const ar = arena();
+  arenaWidth = ar.offsetWidth; arenaHeight = ar.offsetHeight;
+
+  // Build bubble list: 1 correct + 3 wrong + sometimes a bomb
+  const items = [
+    { type: 'correct', label: scenario.a },
+  ];
+  const wrongs = scenario.opts.filter(o => o !== scenario.a);
+  wrongs.forEach(w => items.push({ type: 'wrong', label: w }));
+  if(Math.random() > 0.4) items.push({ type: 'bomb', label: '💣' });
+
+  // Shuffle
+  for(let i = items.length-1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+
+  // Spawn each with delay
+  items.forEach((item, idx) => {
+    setTimeout(() => {
+      if(!gameRunning) return;
+      spawnBubble(item.type, item.label);
+    }, idx * 350 + 400);
+  });
+}
+
+function spawnBubble(type, label) {
+  const ar = arena();
+  if(!ar) return;
+  arenaWidth = ar.offsetWidth; arenaHeight = ar.offsetHeight;
+
+  const size = type === 'bomb' ? 70 : (label.length > 15 ? 90 : 80);
+  const x = size/2 + Math.random() * (arenaWidth - size);
+  const startY = arenaHeight + size;
+
+  const el = document.createElement('div');
+  el.className = 'bubble bubble-' + type;
+  el.style.cssText = `width:${size}px;height:${size}px;left:${x - size/2}px;top:${startY}px;`;
+
+  const inner = document.createElement('div');
+  inner.className = 'bubble-inner';
+  const glow = document.createElement('div');
+  glow.className = 'bubble-glow';
+  const col = BUBBLE_COLORS[type];
+  inner.style.background = col.bg;
+  inner.style.border = `2px solid ${col.border}`;
+  glow.style.background = col.glow;
+
+  const emoji = document.createElement('div');
+  emoji.className = 'bubble-emoji';
+  emoji.textContent = type === 'bomb' ? '💣' : (type === 'correct' ? '✅' : '❌');
+
+  const text = document.createElement('div');
+  text.className = 'bubble-text';
+  text.style.color = col.text;
+  text.textContent = type === 'bomb' ? 'BOMB' : label;
+
+  inner.appendChild(emoji); inner.appendChild(text);
+  el.appendChild(glow); el.appendChild(inner);
+  ar.appendChild(el);
+
+  // Float animation
+  const targetY = 30 + Math.random() * (arenaHeight * 0.5);
+  const duration = 1800 + Math.random() * 800;
+  const wobble = (Math.random() - 0.5) * 60;
+
+  el.animate([
+    { top: startY + 'px', left: (x - size/2) + 'px' },
+    { top: targetY + 'px', left: (x - size/2 + wobble) + 'px' }
+  ], { duration, fill: 'forwards', easing: 'cubic-bezier(0.2, 0, 0.4, 1)' });
+
+  // Gentle bob
+  setTimeout(() => {
+    if(!el.parentNode) return;
+    el.style.top = targetY + 'px';
+    el.style.left = (x - size/2 + wobble) + 'px';
+    el.animate([
+      { transform: 'translateY(0px) rotate(0deg)' },
+      { transform: 'translateY(-10px) rotate(3deg)' },
+      { transform: 'translateY(0px) rotate(0deg)' },
+    ], { duration: 2000 + Math.random()*1000, iterations: Infinity, easing: 'ease-in-out' });
+  }, duration);
+
+  // Register bubble
+  const bubble = { el, type, label, slashed: false, x: x - size/2, y: targetY, size };
+  bubbles.push(bubble);
+  el._bubbleRef = bubble;
+}
+
+function setupSlashListener() {
+  const ar = arena();
+  let slashing = false;
+  let lastPos = null;
+  const trail = [];
+
+  function getPos(e) {
+    const rect = ar.getBoundingClientRect();
+    const src = e.touches ? e.touches[0] : e;
+    return { x: src.clientX - rect.left, y: src.clientY - rect.top };
+  }
+
+  function onStart(e) { slashing = true; lastPos = getPos(e); }
+
+  function onMove(e) {
+    if(!slashing || !gameRunning) return;
+    e.preventDefault();
+    const pos = getPos(e);
+    drawSlash(lastPos, pos);
+    checkSlash(pos.x, pos.y);
+    lastPos = pos;
+  }
+
+  function onEnd() { slashing = false; lastPos = null; }
+
+  ar.addEventListener('mousedown', onStart);
+  ar.addEventListener('mousemove', onMove);
+  ar.addEventListener('mouseup', onEnd);
+  ar.addEventListener('touchstart', onStart, { passive: false });
+  ar.addEventListener('touchmove', onMove, { passive: false });
+  ar.addEventListener('touchend', onEnd);
+}
+
+function drawSlash(from, to) {
+  const ar = arena();
+  const canvas = document.createElement('canvas');
+  canvas.className = 'slash-trail';
+  canvas.width = arenaWidth; canvas.height = arenaHeight;
+  canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:100;';
+  ar.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.strokeStyle = 'rgba(167,139,250,0.8)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(167,139,250,0.6)';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+  setTimeout(() => canvas.remove(), 200);
+}
+
+function checkSlash(x, y) {
+  bubbles.forEach(b => {
+    if(b.slashed) return;
+    const rect = b.el.getBoundingClientRect();
+    const arRect = arena().getBoundingClientRect();
+    const bx = rect.left - arRect.left + rect.width/2;
+    const by = rect.top - arRect.top + rect.height/2;
+    const dist = Math.hypot(x - bx, y - by);
+    if(dist < b.size/2 + 10) {
+      b.slashed = true;
+      slashBubble(b, bx, by);
+    }
+  });
+}
+
+function slashBubble(bubble, cx, cy) {
+  const type = bubble.type;
+  bubble.el.style.display = 'none';
+
+  explodeBubble(cx, cy, BUBBLE_COLORS[type].glow);
+
+  if(type === 'correct') {
+    const now = Date.now();
+    if(now - lastSlashTime < 1500) comboCount++;
+    else comboCount = 1;
+    lastSlashTime = now;
+
+    const pts = 10 + (comboCount > 1 ? comboCount * 5 : 0);
+    ninjaScore += pts;
+    ninjaCorrect++;
+    ninjaAnswered++;
+    showScorePop(cx, cy, '+' + pts, '#34d399');
+    if(comboCount > 1) showCombo('COMBO x' + comboCount + '!');
+    clearInterval(timerInterval);
+    setTimeout(() => showExplanation(bubble.label, SCENARIOS[currentScenarioIdx].ex, true), 200);
+    setTimeout(() => { currentScenarioIdx++; loadScenario(); }, 2800);
+
+  } else if(type === 'bomb') {
+    ninjaLives--;
+    ninjaAnswered++;
+    showScorePop(cx, cy, '💣', '#fbbf24');
+    updateLives();
+    if(ninjaLives <= 0) { setTimeout(endGame, 500); return; }
+
+  } else {
+    ninjaScore = Math.max(0, ninjaScore - 5);
+    ninjaAnswered++;
+    showScorePop(cx, cy, '-5', '#fb7185');
+  }
+
+  updateHUD();
+}
+
+function timeoutPenalty() {
+  ninjaLives--;
+  ninjaAnswered++;
+  updateLives();
+  if(ninjaLives <= 0) { endGame(); return; }
+  showScorePop(arenaWidth/2, arenaHeight/2, '⏱️ Too slow!', '#fb7185');
+  setTimeout(() => { currentScenarioIdx++; loadScenario(); }, 1000);
+}
+
+function explodeBubble(cx, cy, color) {
+  const ar = arena();
+  for(let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const angle = (i / 12) * Math.PI * 2;
+    const dist = 30 + Math.random() * 50;
+    const size = 4 + Math.random() * 6;
+    p.style.cssText = `
+      width:${size}px;height:${size}px;
+      background:${color};
+      left:${cx}px;top:${cy}px;
+      --dx:${Math.cos(angle)*dist}px;
+      --dy:${Math.sin(angle)*dist}px;
+    `;
+    ar.appendChild(p);
+    setTimeout(() => p.remove(), 700);
+  }
+}
+
+function showScorePop(x, y, text, color) {
+  const ar = arena();
+  const el = document.createElement('div');
+  el.className = 'score-pop';
+  el.textContent = text;
+  el.style.cssText = `left:${x}px;top:${y}px;color:${color};`;
+  ar.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function showCombo(text) {
+  const ar = arena();
+  const el = document.createElement('div');
+  el.className = 'combo-flash';
+  el.textContent = text;
+  ar.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+function showExplanation(bias, text, correct) {
+  const ar = arena();
+  const old = ar.querySelector('.explanation-toast');
+  if(old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'explanation-toast';
+  el.innerHTML = `<div class="toast-bias" style="color:${correct ? 'var(--mint)' : 'var(--coral)'}">
+    ${correct ? '✅ Correct! ' : '❌ '}${bias}</div>
+    <div class="toast-text">${text}</div>`;
+  ar.appendChild(el);
+  setTimeout(() => el && el.remove(), 2500);
+}
+
+function clearBubbles() {
+  const ar = arena();
+  if(!ar) return;
+  bubbles.forEach(b => { if(b.el.parentNode) b.el.remove(); });
+  bubbles = [];
+}
+
+function updateHUD() {
+  document.getElementById('ninja-score').textContent = ninjaScore;
+}
+
+function updateLives() {
+  const hearts = document.querySelectorAll('.hud-life');
+  hearts.forEach((h, i) => {
+    if(i >= ninjaLives) h.classList.add('dead');
+    else h.classList.remove('dead');
+  });
+}
+
+function endGame() {
+  gameRunning = false;
+  clearInterval(timerInterval);
+  clearBubbles();
+
+  const acc = ninjaAnswered > 0 ? Math.round((ninjaCorrect / ninjaAnswered) * 100) : 0;
+  const emoji = ninjaScore >= 80 ? '🔥' : ninjaScore >= 50 ? '🎉' : ninjaScore >= 20 ? '💪' : '🧠';
+  const title = ninjaScore >= 80 ? 'Bias Master!' : ninjaScore >= 50 ? 'Sharp Mind!' : ninjaScore >= 20 ? 'Getting There!' : 'Keep Learning!';
+
+  document.getElementById('go-emoji').textContent = emoji;
+  document.getElementById('go-title').textContent = title;
+  document.getElementById('go-score').textContent = ninjaScore;
+  document.getElementById('go-accuracy').textContent = `Accuracy: ${acc}% · ${ninjaCorrect}/${ninjaAnswered} correct`;
+  document.getElementById('game-over').classList.add('show');
+  document.getElementById('lb-cur-score').textContent = ninjaScore;
+}
+
+function saveNinjaScore() {
+  const name = document.getElementById('go-name').value.trim();
+  if(!name) { document.getElementById('go-name').focus(); return; }
+  addToLeaderboard(name, ninjaScore);
+  document.getElementById('go-name').value = '';
+  switchScreen('lb');
+}
+
+function saveScoreFromLB() {
+  const name = document.getElementById('lb-name').value.trim();
+  if(!name) { alert('Enter your name first!'); return; }
+  if(ninjaScore === 0) { alert('Play the Slash Game first!'); return; }
+  addToLeaderboard(name, ninjaScore);
+  document.getElementById('lb-name').value = '';
+  renderLB();
+}
+
+function addToLeaderboard(name, score) {
+  leaderboard.push({ name, score, date: Date.now() });
+  leaderboard.sort((a,b) => b.score - a.score);
+  leaderboard = leaderboard.slice(0, 10);
+  try { localStorage.setItem('insideme_lb2', JSON.stringify(leaderboard)); } catch(e){}
+  renderLB();
+}
+
+function renderLB() {
+  document.getElementById('lb-cur-score').textContent = ninjaScore > 0 ? ninjaScore : '—';
+  const el = document.getElementById('lb-list');
+  if(!leaderboard.length) {
+    el.innerHTML = '<div class="lb-empty">No scores yet.<br>Play the Slash Game and save your score! 🎮</div>';
+    return;
+  }
+  const ranks = ['rank-1','rank-2','rank-3'];
+  const labels = ['🥇','🥈','🥉'];
+  el.innerHTML = leaderboard.map((e, i) => {
+    const cls = ranks[i] || 'rank-other';
+    const lbl = labels[i] || (i+1);
+    return `<div class="lb-entry">
+      <div class="lb-rank ${cls}">${lbl}</div>
+      <div class="lb-name-cell">${e.name}</div>
+      <div class="lb-score-cell">${e.score}</div>
+    </div>`;
+  }).join('');
+}
+
+
+// =====================================================
+// ===== EMOTIONAL DIARY / FIRST-AID KIT =====
+// =====================================================
+let selectedMood = null;
+let diaryEntries = [];
+try { diaryEntries = JSON.parse(localStorage.getItem('insideme_diary') || '[]'); } catch(e){}
+
+function initDiary() {
+  const now = new Date();
+  document.getElementById('diary-today-date').textContent = now.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
+  updateDiaryStats();
+  renderPastEntries();
+}
+
+function selectMood(val) {
+  selectedMood = val;
+  document.querySelectorAll('.mood-btn').forEach(b => {
+    b.classList.toggle('selected', parseInt(b.dataset.mood) === val);
+  });
+}
+
+function updateDiaryStats() {
+  document.getElementById('diary-entries').textContent = diaryEntries.length;
+  if(diaryEntries.length === 0) { document.getElementById('diary-mood-avg').textContent = '—'; document.getElementById('diary-streak').textContent = 0; return; }
+  const avg = diaryEntries.reduce((s,e) => s + (e.mood||3), 0) / diaryEntries.length;
+  const moodEmojis = {1:'😢',2:'😔',3:'😐',4:'🙂',5:'😄'};
+  document.getElementById('diary-mood-avg').textContent = moodEmojis[Math.round(avg)] || '😐';
+  // streak
+  let streak = 0;
+  const today = new Date().toDateString();
+  const days = [...new Set(diaryEntries.map(e => new Date(e.date).toDateString()))].reverse();
+  let check = new Date();
+  for(const day of days) {
+    if(new Date(day).toDateString() === check.toDateString()) { streak++; check.setDate(check.getDate()-1); }
+    else break;
+  }
+  document.getElementById('diary-streak').textContent = streak;
+}
+
+async function analyzeDiary() {
+  const text = document.getElementById('diary-input').value.trim();
+  if(!text) return;
+  const btn = document.getElementById('diary-btn');
+  btn.disabled = true;
+  btn.innerHTML = '🔍 Analyzing your entry<span class="dot-anim"></span>';
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:700,
+        messages:[{role:'user', content:
+          `You are a compassionate adolescent mental health assistant. Analyze this diary entry for emotional signals. Reply ONLY with valid JSON, no markdown, no extra text:
+{"emotion":"calm","risk_level":"low","alert_message":"","insight":"2-3 sentence empathetic insight about what the person is feeling","exercises":[{"emoji":"🌬️","name":"4-7-8 Breathing","desc":"Inhale 4s, hold 7s, exhale 8s. Repeat 3 times."},{"emoji":"🧊","name":"Grounding: 5-4-3-2-1","desc":"Name 5 things you see, 4 you feel, 3 you hear, 2 you smell, 1 you taste."},{"emoji":"🚶","name":"Movement break","desc":"Take a 5-minute walk. Physical movement resets stress hormones."}],"show_specialist":false}
+risk_level must be: low, moderate, or high. If moderate or high, fill alert_message with a caring warning. show_specialist true only if high risk or signs of depression/anxiety patterns. exercises must be 2-3 tailored to the emotional state. emotion must be one of: happy, calm, stress, fear, sad, angry.
+Diary entry: "${text.slice(0,800)}"`
+        }]
+      })
+    });
+    const data = await resp.json();
+    const raw = data.content.map(i=>i.text||'').join('').replace(/```json|```/g,'').trim();
+    const r = JSON.parse(raw);
+
+    // save entry
+    const entry = { id: Date.now(), date: Date.now(), text: text.slice(0,300), mood: selectedMood || 3, emotion: r.emotion || 'calm', risk: r.risk_level || 'low' };
+    diaryEntries.unshift(entry);
+    if(diaryEntries.length > 30) diaryEntries = diaryEntries.slice(0,30);
+    try { localStorage.setItem('insideme_diary', JSON.stringify(diaryEntries)); } catch(e){}
+
+    // show result
+    showFirstAid(r);
+    updateDiaryStats();
+    renderPastEntries();
+    document.getElementById('diary-input').value = '';
+    selectedMood = null;
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  } catch(e) {
+    const card = document.getElementById('firstaid-card');
+    card.classList.add('show');
+    document.getElementById('firstaid-insight').textContent = 'Analysis failed. Please check your connection and try again.';
+  }
+  btn.disabled = false;
+  btn.textContent = '✨ Analyze & Save Entry';
+}
+
+function showFirstAid(r) {
+  const card = document.getElementById('firstaid-card');
+  card.classList.add('show');
+  const icons = {happy:'😊', calm:'🌿', stress:'⚡', fear:'💜', sad:'💙', angry:'🔥'};
+  document.getElementById('firstaid-icon').textContent = icons[r.emotion] || '🌿';
+  document.getElementById('firstaid-title').textContent = r.risk_level === 'high' ? '⚠️ Let\'s check in with you' : r.risk_level === 'moderate' ? '💛 We noticed something' : '🌿 Your emotional snapshot';
+  document.getElementById('firstaid-subtitle').textContent = `Detected: ${r.emotion} · Risk: ${r.risk_level}`;
+  document.getElementById('firstaid-insight').textContent = r.insight || '';
+  const alertEl = document.getElementById('firstaid-alert');
+  if(r.alert_message) { alertEl.textContent = r.alert_message; alertEl.style.display = 'block'; }
+  else { alertEl.style.display = 'none'; }
+  const exList = document.getElementById('exercises-list');
+  exList.innerHTML = (r.exercises||[]).map(ex => `
+    <div class="exercise-item">
+      <div class="exercise-emoji">${ex.emoji||'🎯'}</div>
+      <div><div class="exercise-name">${ex.name}</div><div class="exercise-desc">${ex.desc}</div></div>
+    </div>`).join('');
+  const specEl = document.getElementById('specialist-box');
+  specEl.style.display = r.show_specialist ? 'flex' : 'none';
+}
+
+function renderPastEntries() {
+  const el = document.getElementById('past-entries-list');
+  if(!diaryEntries.length) { el.innerHTML = '<div style="text-align:center;color:var(--text3);font-size:13px;padding:20px 0">No entries yet. Write your first one above!</div>'; return; }
+  const moods = {1:'😢',2:'😔',3:'😐',4:'🙂',5:'😄'};
+  el.innerHTML = diaryEntries.slice(0,5).map(e => `
+    <div class="past-entry">
+      <div class="past-entry-top">
+        <span class="past-entry-date">${new Date(e.date).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="past-entry-mood">${moods[e.mood]||'😐'}</span>
+          <span class="past-entry-emotion">${e.emotion||'calm'}</span>
+        </div>
+      </div>
+      <div class="past-entry-preview">${e.text}</div>
+    </div>`).join('');
+}
+
+
+// =====================================================
+// ===== BIO-SHIELD =====
+// =====================================================
+let bioInterval = null, bioPhase = 'calm', bioHistory = [], breakTimerInterval = null, breakSecondsLeft = 300, breakRunning = false;
+
+const BIO_ZONES = {
+  calm: { bpm:68, hrv:52, stress:'Low', recovery:'Great', zone:'🟢 Green Zone', zoneDesc:'Nervous system balanced. Optimal for focus and learning.', alertTitle:'All systems balanced ✅', alertDesc:'HRV is high — your body is well-regulated. Great time to study, create, or connect.', arcColor:'#34d399', arcOffset:80, interventions:[], showBreak:false },
+  elevated: { bpm:88, hrv:32, stress:'Moderate', recovery:'Fair', zone:'🟡 Yellow Zone', zoneDesc:'Stress rising. Your body is working harder than usual.', alertTitle:'Elevated stress detected 🟡', alertDesc:'HRV is dropping. Consider a short break or breathing exercise before stress builds further.', arcColor:'#fbbf24', arcOffset:160, interventions:[{emoji:'🌬️',name:'Box Breathing',desc:'4s in → 4s hold → 4s out → 4s hold. Resets your nervous system.'},{emoji:'🚶',name:'Movement Break',desc:'Stand up and walk for 3–5 minutes. Helps reset cortisol levels.'}], showBreak:true },
+  high: { bpm:108, hrv:16, stress:'High', recovery:'Poor', zone:'🔴 Red Zone', zoneDesc:'Significant stress. Your body needs to recover now.', alertTitle:'High stress — action needed 🚨', alertDesc:'HRV is critically low. Your nervous system is in fight-or-flight. Stop screens, breathe, and take a proper break.', arcColor:'#fb7185', arcOffset:240, interventions:[{emoji:'🧘',name:'Progressive Relaxation',desc:'Tense each muscle group for 5s, then release. Start from your toes up.'},{emoji:'🌊',name:'Physiological Sigh',desc:'Double inhale through nose, long exhale through mouth. The fastest way to calm down.'},{emoji:'💧',name:'Hydrate & Cool',desc:'Drink cold water and splash your face. Triggers the dive reflex — instant calm.'}], showBreak:true },
+  rollercoaster: { bpm:95, hrv:22, stress:'Variable', recovery:'Poor', zone:'🎢 Rollercoaster Zone', zoneDesc:'Highly variable HRV — emotional turbulence detected.', alertTitle:'Emotional rollercoaster detected 🎢', alertDesc:'Your HRV is erratic, which often signals emotional overwhelm. This is your body asking for stability.', arcColor:'#a78bfa', arcOffset:190, interventions:[{emoji:'📵',name:'Screen Detox',desc:'Put your phone face-down for 10 minutes. Notifications amplify rollercoaster states.'},{emoji:'🎵',name:'Music Therapy',desc:'Put on slow (60 BPM) instrumental music. Entrains your heart rhythm toward calm.'},{emoji:'✍️',name:'Emotion Naming',desc:"Write what you're feeling. Naming emotions reduces amygdala activation by up to 50%."}], showBreak:true },
+};
+
+function initBioShield() {
+  if(bioInterval) return;
+  simulateZone('calm');
+  startHRVSimulation();
+}
+
+function startHRVSimulation() {
+  if(bioInterval) clearInterval(bioInterval);
+  bioHistory = Array(40).fill(50);
+  bioInterval = setInterval(() => {
+    const zone = BIO_ZONES[bioPhase];
+    const noise = (Math.random()-0.5) * 12;
+    const bpmNoise = (Math.random()-0.5)*8;
+    const curBPM = zone.bpm + bpmNoise;
+    const curHRV = Math.max(5, zone.hrv + noise);
+    bioHistory.push(curHRV);
+    if(bioHistory.length > 40) bioHistory.shift();
+    document.getElementById('bpm-display').textContent = Math.round(curBPM);
+    document.getElementById('metric-hrv').innerHTML = Math.round(curHRV)+'<span>ms</span>';
+    drawHRVChart();
+  }, 1200);
+}
+
+function simulateZone(phase) {
+  bioPhase = phase;
+  const z = BIO_ZONES[phase];
+  document.getElementById('metric-stress').innerHTML = z.stress+'<span></span>';
+  document.getElementById('metric-recovery').innerHTML = z.recovery+'<span></span>';
+  document.getElementById('zone-name').textContent = z.zone;
+  document.getElementById('zone-desc').textContent = z.zoneDesc;
+  document.getElementById('bio-alert-title').textContent = z.alertTitle;
+  document.getElementById('bio-alert-desc').textContent = z.alertDesc;
+  document.getElementById('hrv-arc').setAttribute('stroke', z.arcColor);
+  document.getElementById('hrv-arc').setAttribute('stroke-dashoffset', z.arcOffset);
+  document.getElementById('hrv-label').setAttribute('fill', z.arcColor);
+  document.getElementById('hrv-label').textContent = 'HRV: ' + z.stress.toUpperCase();
+  document.getElementById('watch-dot').style.background = z.arcColor;
+  document.getElementById('bio-alert-card').style.borderColor = z.arcColor+'55';
+  // interventions
+  const el = document.getElementById('bio-interventions');
+  el.innerHTML = z.interventions.map(i => `<div class="bio-intervention"><div class="bi-icon">${i.emoji}</div><div><div class="bi-name">${i.name}</div><div class="bi-desc">${i.desc}</div></div><div class="bi-arrow">›</div></div>`).join('');
+  // screen break
+  const sbCard = document.getElementById('screen-break-card');
+  sbCard.style.display = z.showBreak ? 'flex' : 'none';
+}
+
+function drawHRVChart() {
+  const canvas = document.getElementById('hrv-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 340, H = 80;
+  canvas.width = W * window.devicePixelRatio; canvas.height = H * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  ctx.clearRect(0,0,W,H);
+  const zone = BIO_ZONES[bioPhase];
+  const pts = bioHistory;
+  const min = 0, max = 80;
+  const step = W / (pts.length - 1);
+  // gradient fill
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, zone.arcColor+'40');
+  grad.addColorStop(1, zone.arcColor+'00');
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  pts.forEach((v,i) => { const x = i*step, y = H - ((v-min)/(max-min))*H*0.85; if(i===0) ctx.lineTo(x,y); else ctx.lineTo(x,y); });
+  ctx.lineTo((pts.length-1)*step, H);
+  ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  // line
+  ctx.beginPath();
+  pts.forEach((v,i) => { const x=i*step, y=H-((v-min)/(max-min))*H*0.85; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+  ctx.strokeStyle = zone.arcColor; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+}
+
+function toggleBreakTimer() {
+  const btn = document.getElementById('sb-btn');
+  if(breakRunning) {
+    clearInterval(breakTimerInterval); breakRunning = false;
+    btn.textContent = '▶ Start Break Timer'; btn.classList.remove('running');
+    breakSecondsLeft = 300;
+    document.getElementById('sb-timer').textContent = '5:00';
+  } else {
+    breakRunning = true; btn.textContent = '⏸ Pause'; btn.classList.add('running');
+    breakTimerInterval = setInterval(() => {
+      breakSecondsLeft--;
+      const m = Math.floor(breakSecondsLeft/60), s = breakSecondsLeft%60;
+      document.getElementById('sb-timer').textContent = `${m}:${String(s).padStart(2,'0')}`;
+      if(breakSecondsLeft <= 0) { clearInterval(breakTimerInterval); breakRunning=false; btn.textContent='✅ Break complete!'; btn.classList.remove('running'); breakSecondsLeft=300; }
+    }, 1000);
+  }
+}
+
+
+// =====================================================
+// ===== PUBERTY GUIDE =====
+// =====================================================
+const PUB_TOPICS = [
+  {cat:'body', icon:'🧍', title:'Physical Changes in Boys', badge:'Doctor verified', body:`<strong>Growth spurts</strong> typically begin between ages 10–16. You may grow several inches in a single year. Voice deepens due to the larynx (voice box) growing larger — "voice cracking" is completely normal and temporary.<br><br><strong>Body hair</strong> grows on the face, underarms, chest, and pubic area. This is driven by testosterone. <strong>Muscle mass</strong> increases — boys often become stronger and broader during puberty.<br><br><strong>Skin changes:</strong> Sebaceous glands become more active, which can cause acne. Washing your face twice daily with a gentle cleanser helps. See a doctor if acne is severe — effective treatments exist.`},
+  {cat:'body', icon:'🌸', title:'Physical Changes in Girls', badge:'Doctor verified', body:`<strong>Breast development</strong> is usually the first sign of puberty in girls, beginning anywhere from age 8–13. It's normal for one side to develop faster than the other.<br><br><strong>Hips widen</strong> as the pelvis grows to prepare for potential future pregnancy — this is normal anatomy, not weight gain.<br><br><strong>Menstruation (periods)</strong> usually begins 2–3 years after breasts start developing. Cycles can be irregular at first. Period pain is common — ibuprofen helps, and a hot water bottle on the abdomen can relieve cramps. If pain is severe, talk to a doctor.<br><br><strong>Vaginal discharge</strong> (white/clear fluid) often begins 6–12 months before the first period. This is your body's natural self-cleaning mechanism.`},
+  {cat:'hormones', icon:'⚗️', title:'What Are Hormones?', badge:'Doctor verified', body:`Hormones are chemical messengers produced by glands and carried through your bloodstream to organs and tissues. During puberty, the <strong>hypothalamus</strong> signals the pituitary gland to release key hormones.<br><br><strong>Key puberty hormones:</strong><br>• <strong>Estrogen</strong> — drives female puberty (produced mainly in ovaries)<br>• <strong>Testosterone</strong> — drives male puberty (produced mainly in testes), but all bodies produce some of both<br>• <strong>Growth hormone</strong> — triggers your growth spurt<br>• <strong>LH & FSH</strong> — regulate reproductive development<br><br>Hormones don't just affect your body — they directly impact your brain, mood, sleep, appetite, and energy. This is why puberty can feel like an emotional rollercoaster.`},
+  {cat:'hormones', icon:'🌙', title:'Hormones & Sleep', badge:'Doctor verified', body:`During puberty, your <strong>circadian rhythm shifts later</strong> — your brain starts releasing melatonin (the sleep hormone) later in the evening. This is biology, not laziness. Teenagers are biologically wired to go to bed later.<br><br>However, school starts early, creating a <strong>chronic sleep debt</strong> for most teenagers. Poor sleep amplifies every emotional challenge: anxiety, irritability, poor concentration, and impulsive decisions all worsen with under 8 hours of sleep.<br><br><strong>Tips that actually work:</strong><br>• No bright screens 45 minutes before bed (blue light blocks melatonin)<br>• Keep your bedroom cool (18–20°C is ideal)<br>• Same wake time every day — even weekends — anchors your rhythm<br>• Teenagers need <strong>8–10 hours</strong> per night`},
+  {cat:'mental', icon:'🧠', title:'Why Emotions Feel So Intense', badge:'Doctor verified', body:`During adolescence, the <strong>amygdala</strong> (the brain's emotional alarm centre) is highly active and reactive, while the <strong>prefrontal cortex</strong> (responsible for reasoning and impulse control) isn't fully developed until age 25.<br><br>This means your brain literally processes emotions more intensely than adults do — it's not weakness or immaturity. It's biology.<br><br><strong>The good news:</strong> emotional intensity also means greater creativity, passion, and capacity for deep connection. These are superpowers, not defects.<br><br>Strategies that help: naming your emotions out loud, writing in a journal, physical exercise (resets cortisol and endorphins), and talking to someone you trust.`},
+  {cat:'mental', icon:'💙', title:'Anxiety & Depression in Teens', badge:'Doctor verified', body:`Anxiety and depression are the most common mental health conditions in teenagers — and they are real medical conditions, not personality flaws or attention-seeking.<br><br><strong>Signs of anxiety:</strong> constant worrying, avoiding social situations, racing thoughts, difficulty sleeping, physical symptoms (nausea, headaches, rapid heart rate).<br><br><strong>Signs of depression:</strong> persistent sadness or emptiness, losing interest in things you used to enjoy, fatigue, changes in appetite or sleep, difficulty concentrating, feelings of worthlessness.<br><br><strong>Most importantly:</strong> these conditions are highly treatable. Therapy (especially CBT), lifestyle changes, and sometimes medication can make a dramatic difference. Please talk to a trusted adult or doctor — you don't have to feel this way.`},
+  {cat:'mental', icon:'🌪️', title:'Managing Mood Swings', badge:'Doctor verified', body:`Rapid mood changes are a hallmark of adolescence and are driven by hormonal fluctuations and an still-developing brain. They usually peak in mid-adolescence and improve as you get older.<br><br><strong>What helps right now:</strong><br>• <strong>Regular sleep</strong> — mood is heavily regulated by sleep quality<br>• <strong>Exercise</strong> — just 30 minutes of moderate activity raises serotonin and BDNF (brain growth factor)<br>• <strong>Blood sugar</strong> — eat regular meals; hunger dramatically worsens mood regulation<br>• <strong>Journaling</strong> — externalising emotions through writing reduces their intensity<br>• <strong>Physical space</strong> — having somewhere private to decompress is important<br><br>If mood swings are very severe or affecting daily life, please speak to a doctor.`},
+  {cat:'social', icon:'👥', title:'Friendships & Social Pressure', badge:'Doctor verified', body:`Social relationships become central during adolescence because the brain's social reward circuits are especially active. Belonging to a group feels neurologically essential — because for your developing brain, it largely is.<br><br><strong>On peer pressure:</strong> Research shows the brain's reward system is more activated by peer presence during adolescence than at any other life stage — making risk-taking in groups feel much more rewarding. Understanding this can help you recognise when you're being influenced.<br><br><strong>Healthy friendships</strong> involve mutual respect, honesty, and feeling safe being yourself. If a relationship makes you consistently feel worse about yourself, that's important information.<br><br><strong>Making friends:</strong> shared activities are the most reliable path. Clubs, sports, hobby groups, and volunteering create repeated contact — the foundation of friendship.`},
+  {cat:'social', icon:'💞', title:'Romantic Feelings & Crushes', badge:'Doctor verified', body:`Romantic and sexual feelings during puberty are completely normal and are driven by hormonal changes and the brain's developing social reward system.<br><br>Crushes feel intensely important because the same neural circuits involved in addiction light up during romantic attraction — dopamine surges are very real.<br><br><strong>Consent</strong> is the cornerstone of healthy relationships: enthusiastic, ongoing, and freely given by everyone involved. Pressure, manipulation, or coercion are never okay — in either direction.<br><br><strong>It's also completely normal to:</strong><br>• Not be interested in anyone romantically yet<br>• Be attracted to people of different genders<br>• Feel confused about your identity — identity development is a process, not an event`},
+  {cat:'social', icon:'🌈', title:'Identity & Who You Are', badge:'Doctor verified', body:`Adolescence is the primary period for <strong>identity formation</strong> — psychologist Erik Erikson called this "identity vs. role confusion." Exploring who you are, what you value, and what you believe is not only normal — it's developmentally necessary.<br><br>Sexual orientation and gender identity are aspects of self that many people begin to understand more clearly during adolescence. These are natural parts of human diversity, not choices or phases.<br><br><strong>If you're questioning your identity:</strong> take the time you need. You don't owe anyone a label or an explanation. Trusted adults, school counsellors, or LGBTQ+ support organisations can provide guidance in a safe, confidential space.<br><br>Remember: who you are is enough, exactly as you are.`},
+];
+
+let pubTopicsFiltered = [...PUB_TOPICS];
+let pubInitialized = false;
+
+const ANON_NAMES = ['OceanDolphin','StargazerFox','NeonPanda','MoonlitWolf','CrystalBeetle','TurquoiseFalcon','SilverRabbit','CloudJaguar','EmeraldSparrow','CosmicOtter','NovaPenguin','BluegrassEagle'];
+let currentAnonName = ANON_NAMES[Math.floor(Math.random()*ANON_NAMES.length)];
+let forumPosts = [];
+try { forumPosts = JSON.parse(localStorage.getItem('insideme_forum') || '[]'); } catch(e){}
+
+// Pre-seed forum with starter posts
+if(!forumPosts.length) {
+  forumPosts = [
+    {id:1, author:'CloudJaguar', tag:'feelings', text:"Is it normal to feel really happy one moment and then super sad an hour later? It happens to me almost every day and I don't understand why 😔", time: Date.now()-3600000*2, likes:12, liked:false},
+    {id:2, author:'MoonlitWolf', tag:'school', text:"Exams are really stressing me out. I study hard but my mind goes blank during tests. Anyone else deal with this?", time: Date.now()-3600000*5, likes:8, liked:false},
+    {id:3, author:'NeonPanda', tag:'body', text:"My voice keeps cracking when I talk and it's so embarrassing especially in class 😭 how long does this last?", time: Date.now()-3600000*8, likes:15, liked:false},
+    {id:4, author:'StargazerFox', tag:'identity', text:"I've been thinking a lot about who I am lately and sometimes I feel like I don't fit in anywhere. Anyone else feel like this?", time: Date.now()-86400000, likes:21, liked:false},
+  ];
+}
+
+function initPuberty() {
+  if(!pubInitialized) {
+    pubInitialized = true;
+    renderPubTopics();
+    renderForum();
+    document.getElementById('forum-user-tag').textContent = '🐬 ' + currentAnonName;
+  }
+}
+
+function renderPubTopics() {
+  const el = document.getElementById('pub-topics-list');
+  el.innerHTML = pubTopicsFiltered.map((t,i) => `
+    <div class="pub-topic" id="ptopic-${i}">
+      <div class="pub-topic-header" onclick="toggleTopic(${i})">
+        <div class="pub-topic-icon">${t.icon}</div>
+        <div class="pub-topic-title">${t.title}</div>
+        <div class="pub-topic-badge">${t.badge}</div>
+        <div class="pub-topic-arrow">›</div>
+      </div>
+      <div class="pub-topic-body">${t.body}</div>
+    </div>`).join('');
+}
+
+function toggleTopic(i) {
+  document.getElementById('ptopic-'+i).classList.toggle('open');
+}
+
+function filterTopics(q) {
+  const lq = q.toLowerCase();
+  pubTopicsFiltered = PUB_TOPICS.filter(t => t.title.toLowerCase().includes(lq) || t.body.toLowerCase().includes(lq));
+  renderPubTopics();
+}
+
+function filterCat(btn, cat) {
+  document.querySelectorAll('.pub-cat').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  pubTopicsFiltered = cat === 'all' ? [...PUB_TOPICS] : PUB_TOPICS.filter(t => t.cat === cat);
+  document.getElementById('pub-search').value = '';
+  renderPubTopics();
+}
+
+function switchPubTab(tab) {
+  ['guide','forum','ask'].forEach(t => {
+    document.getElementById('ptab-'+t).classList.toggle('active', t===tab);
+    document.getElementById('ppanel-'+t).classList.toggle('active', t===tab);
+  });
+}
+
+function refreshForumName() {
+  currentAnonName = ANON_NAMES[Math.floor(Math.random()*ANON_NAMES.length)];
+  document.getElementById('forum-user-tag').textContent = '🐬 ' + currentAnonName;
+}
+
+function postToForum() {
+  const text = document.getElementById('forum-input').value.trim();
+  if(!text) return;
+  const tag = document.getElementById('forum-tag').value;
+  forumPosts.unshift({ id: Date.now(), author: currentAnonName, tag, text, time: Date.now(), likes: 0, liked: false });
+  try { localStorage.setItem('insideme_forum', JSON.stringify(forumPosts.slice(0,50))); } catch(e){}
+  document.getElementById('forum-input').value = '';
+  renderForum();
+}
+
+function renderForum() {
+  const el = document.getElementById('forum-feed');
+  const tagLabels = {general:'💬 General', body:'🧍 Body changes', feelings:'💜 Feelings', school:'📚 School pressure', relationships:'💞 Relationships', identity:'🌈 Identity'};
+  el.innerHTML = forumPosts.map((p,i) => `
+    <div class="forum-post">
+      <div class="forum-post-top">
+        <span class="forum-post-author">🐬 ${p.author}</span>
+        <span class="forum-post-time">${timeAgo(p.time)}</span>
+      </div>
+      <div class="forum-post-tag">${tagLabels[p.tag]||p.tag}</div>
+      <div class="forum-post-text">${p.text}</div>
+      <div class="forum-post-actions">
+        <button class="forum-like-btn ${p.liked?'liked':''}" onclick="likePost(${i})">❤️ ${p.likes}</button>
+        <button class="forum-like-btn" onclick="toggleReply(${i})">💬 Reply</button>
+      </div>
+      <div class="forum-reply-area" id="reply-${i}">
+        <input class="forum-reply-input" placeholder="Send support anonymously..." onkeydown="if(event.key==='Enter')sendReply(${i},this)"/>
+      </div>
+    </div>`).join('');
+}
+
+function likePost(i) {
+  forumPosts[i].liked = !forumPosts[i].liked;
+  forumPosts[i].likes += forumPosts[i].liked ? 1 : -1;
+  try { localStorage.setItem('insideme_forum', JSON.stringify(forumPosts.slice(0,50))); } catch(e){}
+  renderForum();
+}
+
+function toggleReply(i) {
+  const el = document.getElementById('reply-'+i);
+  el.classList.toggle('show');
+  if(el.classList.contains('show')) el.querySelector('input').focus();
+}
+
+function sendReply(i, input) {
+  if(!input.value.trim()) return;
+  // In a real app this would post to a server. Here we just show a local toast.
+  input.value = ''; input.placeholder = '✅ Support sent!';
+  setTimeout(() => { input.placeholder = 'Send support anonymously...'; document.getElementById('reply-'+i).classList.remove('show'); }, 1500);
+}
+
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  if(diff < 60000) return 'just now';
+  if(diff < 3600000) return Math.floor(diff/60000)+'m ago';
+  if(diff < 86400000) return Math.floor(diff/3600000)+'h ago';
+  return Math.floor(diff/86400000)+'d ago';
+}
+
+// Ask AI (puberty guide)
+let askHistory = [];
+async function askAI(preset) {
+  const inputEl = document.getElementById('ask-input');
+  const question = preset || inputEl.value.trim();
+  if(!question) return;
+  inputEl.value = '';
+
+  const chat = document.getElementById('ask-chat');
+  chat.innerHTML += `<div class="chat-bubble user">${question}</div>`;
+  chat.innerHTML += `<div class="chat-bubble ai chat-typing" id="typing-indicator">Thinking<span class="dot-anim"></span></div>`;
+  chat.scrollTop = chat.scrollHeight;
+
+  askHistory.push({role:'user', content: question});
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514', max_tokens:500,
+        system:`You are a warm, knowledgeable, and non-judgmental adolescent health guide. Answer questions about puberty, the body, emotions, hormones, mental health, relationships, and identity in a way that is age-appropriate (for ages 10-18), medically accurate, and reassuring. Use simple language, short paragraphs, and occasional emojis. Always normalise healthy feelings. If someone seems to be in distress, gently suggest speaking to a trusted adult or counsellor. Never shame or judge. Be like a wise, kind older friend who also happens to know medicine.`,
+        messages: askHistory
+      })
+    });
+    const data = await resp.json();
+    const answer = data.content.map(i=>i.text||'').join('').trim();
+    askHistory.push({role:'assistant', content: answer});
+    if(askHistory.length > 20) askHistory = askHistory.slice(-20);
+
+    document.getElementById('typing-indicator')?.remove();
+    chat.innerHTML += `<div class="chat-bubble ai">${answer.replace(/\n/g,'<br>')}</div>`;
+    chat.scrollTop = chat.scrollHeight;
+  } catch(e) {
+    document.getElementById('typing-indicator')?.remove();
+    chat.innerHTML += `<div class="chat-bubble ai">Sorry, I couldn't connect. Please check your internet and try again. 💙</div>`;
+  }
+}
+
+// ===== LAUNCH SCREEN =====
+setTimeout(() => {
+  const ls = document.getElementById('launch-screen');
+  ls.classList.add('hide');
+  setTimeout(() => ls.remove(), 700);
+}, 15000);
+
+// ===== INIT =====
+applyBrain('calm');
+renderLB();
+</script>
+</body>
+</html>
